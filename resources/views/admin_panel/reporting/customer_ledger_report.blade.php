@@ -241,6 +241,9 @@
                         <button type="button" class="btn btn-primary btn-sm px-3 fw-bold d-inline-flex align-items-center btnSearchTrigger" style="height: 32px; border-radius: 6px; font-size: .78rem; margin-right: 8px !important;">
                             <i class="fas fa-filter me-1"></i> Generate
                         </button>
+                        <button type="button" class="btn btn-outline-primary btn-sm px-3 fw-bold align-items-center btnCombineTrigger" style="display: none; height: 32px; border-radius: 6px; font-size: .78rem; margin-right: 8px !important;" title="Combine Customer + Vendor Ledger">
+                            <i class="fas fa-layer-group me-1"></i> <span class="combine-btn-text">Combine</span>
+                        </button>
                         <button type="button" class="btn btn-light border btn-sm px-3 fw-bold text-secondary d-inline-flex align-items-center btnResetTrigger" style="height: 32px; border-radius: 6px; font-size: .78rem; margin-right: 8px !important;">
                             <i class="fas fa-undo me-1"></i> Reset
                         </button>
@@ -264,9 +267,14 @@
                     <div class="col-md-5">
                         <label for="customer_id_desk" class="sale-filter-label mb-1">Customer:</label>
                         <select name="customer_id" id="customer_id_desk" class="form-select form-select-sm select2 customerSelect">
-                            <option value="all" data-zone="">-- All Customers --</option>
+                            <option value="all" data-zone="" data-is-both="0">-- All Customers --</option>
                             @foreach ($customers as $c)
-                                <option value="{{ $c->id }}" data-zone="{{ $c->zone }}">{{ $c->customer_name }}</option>
+                                <option value="{{ $c->id }}"
+                                        data-zone="{{ $c->zone }}"
+                                        data-is-both="{{ !empty($c->is_both) && !empty($c->linked_vendor_id) ? '1' : '0' }}"
+                                        data-linked-vendor-id="{{ $c->linked_vendor_id ?? '' }}">
+                                    {{ $c->customer_name }}@if(!empty($c->is_both) && !empty($c->linked_vendor_id)) (Both)@endif
+                                </option>
                             @endforeach
                         </select>
                     </div>
@@ -312,9 +320,14 @@
                     <div class="col-12 mb-1">
                         <label class="form-label mb-1 fw-bold text-secondary" style="font-size: 11px;">Customer</label>
                         <select name="customer_id" class="form-select form-select-sm select2 customerSelect">
-                            <option value="all" data-zone="">-- All Customers --</option>
+                            <option value="all" data-zone="" data-is-both="0">-- All Customers --</option>
                             @foreach ($customers as $c)
-                                <option value="{{ $c->id }}" data-zone="{{ $c->zone }}">{{ $c->customer_name }}</option>
+                                <option value="{{ $c->id }}"
+                                        data-zone="{{ $c->zone }}"
+                                        data-is-both="{{ !empty($c->is_both) && !empty($c->linked_vendor_id) ? '1' : '0' }}"
+                                        data-linked-vendor-id="{{ $c->linked_vendor_id ?? '' }}">
+                                    {{ $c->customer_name }}@if(!empty($c->is_both) && !empty($c->linked_vendor_id)) (Both)@endif
+                                </option>
                             @endforeach
                         </select>
                     </div>
@@ -341,10 +354,13 @@
                         <input type="date" name="end_date" id="end_date_mob" class="form-control form-control-sm endDateInput" value="{{ date('Y-m-d') }}" style="font-size: 11px;">
                     </div>
 
-                    {{-- 5. Full Width Generate Button --}}
-                    <div class="col-12 my-2">
-                        <button type="button" class="btn btn-primary w-100 py-2 fw-bold rounded-3 shadow-sm btnSearchTrigger" style="background-color: #3b82f6; border-color: #3b82f6; font-size: 13px;">
+                    {{-- 5. Full Width Generate & Combine Buttons --}}
+                    <div class="col-12 my-2 d-flex gap-2">
+                        <button type="button" class="btn btn-primary flex-fill py-2 fw-bold rounded-3 shadow-sm btnSearchTrigger" style="background-color: #3b82f6; border-color: #3b82f6; font-size: 13px;">
                             <i class="fas fa-filter me-1"></i> Generate Report
+                        </button>
+                        <button type="button" class="btn btn-outline-primary flex-fill py-2 fw-bold rounded-3 shadow-sm btnCombineTrigger" style="display: none; font-size: 13px;">
+                            <i class="fas fa-layer-group me-1"></i> <span class="combine-btn-text">Combine</span>
                         </button>
                     </div>
 
@@ -434,9 +450,9 @@
             <div class="d-flex justify-content-between align-items-start border-bottom pb-2 mb-2">
                 <div>
                     <h3 class="fw-bold text-dark mb-0" style="letter-spacing: -0.5px;">LOGICTECH</h3>
-                    <div class="text-uppercase fw-bold text-secondary mb-1" style="font-size: 12px; letter-spacing: 0.8px;">Customer Ledger Statement</div>
+                    <div class="text-uppercase fw-bold text-secondary mb-1" id="printStatementTitle" style="font-size: 12px; letter-spacing: 0.8px;">Customer Ledger Statement</div>
                     <div class="small text-dark" style="font-size: 11px;">
-                        <strong>Customer:</strong> <span id="printCustomerName">-</span>
+                        <strong id="printPartyLabel">Customer:</strong> <span id="printCustomerName">-</span>
                         <span class="mx-2 text-muted">|</span>
                         <strong>Zone:</strong> <span id="printZoneName">All Zones</span>
                     </div>
@@ -511,14 +527,51 @@
                 $('.select2').select2({ width: '100%' });
             }
 
-            let allCustomers = $('.customerSelect option').clone();
+            let allCustomers = $('#customer_id_desk option').clone();
+            let combineMode = false;
+
+            function syncCombineButtonUI() {
+                let $selOpt = $('#customer_id_desk').find('option:selected');
+                let val = $('#customer_id_desk').val();
+                let isBoth = val && val !== 'all' && $selOpt.attr('data-is-both') === '1';
+
+                if (isBoth) {
+                    $('.btnCombineTrigger').each(function () {
+                        $(this).css('display', $(this).hasClass('flex-fill') ? 'block' : 'inline-flex');
+                    });
+                } else {
+                    combineMode = false;
+                    $('.btnCombineTrigger').hide();
+                }
+
+                if (combineMode) {
+                    $('.btnCombineTrigger').removeClass('btn-outline-primary').addClass('btn-primary text-white');
+                    $('.combine-btn-text').text('Combined ON');
+                } else {
+                    $('.btnCombineTrigger').removeClass('btn-primary text-white').addClass('btn-outline-primary');
+                    $('.combine-btn-text').text('Combine');
+                }
+            }
+
+            function getEntryTypeBadge(t) {
+                let et = t.entry_type || '';
+                if (!et) return '';
+                let badgeCls = 'bg-secondary';
+                if (et === 'Sale') badgeCls = 'bg-primary';
+                else if (et === 'Purchase') badgeCls = 'bg-dark';
+                else if (et === 'Receipt') badgeCls = 'bg-success';
+                else if (et === 'Payment') badgeCls = 'bg-warning text-dark';
+                else if (et.indexOf('Return') !== -1) badgeCls = 'bg-danger';
+                else if (et === 'Opening') badgeCls = 'bg-info text-dark';
+                return `<span class="badge ${badgeCls} me-1" style="font-size:0.65rem;">${et}</span>`;
+            }
 
             // Sync Inputs between Desktop & Mobile
             $('.startDateInput').on('change', function() { $('.startDateInput').val($(this).val()); });
             $('.endDateInput').on('change', function() { $('.endDateInput').val($(this).val()); });
             $('.zoneSelect').on('change', function() {
                 let selectedZone = $(this).val();
-                $('.zoneSelect').val(selectedZone);
+                $('.zoneSelect').not(this).val(selectedZone).trigger('change.select2');
 
                 $('.customerSelect').empty();
                 allCustomers.each(function() {
@@ -528,8 +581,15 @@
                     }
                 });
                 $('.customerSelect').val('all').trigger('change.select2');
+                combineMode = false;
+                syncCombineButtonUI();
             });
-            $('.customerSelect').on('change', function() { $('.customerSelect').val($(this).val()); });
+            $('.customerSelect').on('change', function() {
+                let v = $(this).val();
+                $('.customerSelect').not(this).val(v).trigger('change.select2');
+                combineMode = false;
+                syncCombineButtonUI();
+            });
             $('.quickFilterSelect').on('change', function() {
                 let val = $(this).val();
                 $('.quickFilterSelect').val(val);
@@ -563,9 +623,23 @@
             });
 
             // Auto-load ledger on page load
+            const urlParams = new URLSearchParams(window.location.search);
+            if (urlParams.get('customer_id')) {
+                $('.customerSelect').val(urlParams.get('customer_id')).trigger('change.select2');
+                if (urlParams.get('combine') === '1') {
+                    combineMode = true;
+                }
+            }
+            syncCombineButtonUI();
             loadLedger();
 
             $(document).on('click', '.btnSearchTrigger', function() {
+                loadLedger();
+            });
+
+            $(document).on('click', '.btnCombineTrigger', function() {
+                combineMode = !combineMode;
+                syncCombineButtonUI();
                 loadLedger();
             });
 
@@ -573,8 +647,10 @@
                 $('.startDateInput').val('2000-01-01');
                 $('.endDateInput').val('{{ date("Y-m-d") }}');
                 $('.zoneSelect').val('').trigger('change');
-                $('.customerSelect').val('all').trigger('change');
+                $('.customerSelect').val('all').trigger('change.select2');
                 $('.quickFilterSelect').val('custom');
+                combineMode = false;
+                syncCombineButtonUI();
                 loadLedger();
             });
 
@@ -582,7 +658,7 @@
 
             function loadLedger() {
                 let zid = $(".zoneSelect").val();
-                let cid = $(".customerSelect").val();
+                let cid = $("#customer_id_desk").val() || $(".customerSelect").val();
                 let start = $(".startDateInput").val() || '2000-01-01';
                 let end = $(".endDateInput").val() || '{{ date("Y-m-d") }}';
 
@@ -593,31 +669,55 @@
                     zone_id: zid,
                     customer_id: cid || 'all',
                     start_date: start,
-                    end_date: end
+                    end_date: end,
+                    combine: combineMode ? 1 : 0
                 }, function(res) {
                     $("#loader").hide();
                     $("#ledgerBox").show();
 
+                    const isCombined = !!res.is_combined;
                     let displayStart = formatDisplayDate(start);
                     let displayEnd = formatDisplayDate(end);
 
                     // Build Header
-                    $("#ledgerHeader").html(`
-                        <div>
-                            <h6 class="fw-bold text-dark mb-0">${res.customer.customer_name}</h6>
-                            <small class="text-muted">Period: <strong>${displayStart}</strong> to <strong>${displayEnd}</strong></small>
-                        </div>
-                        <div>
-                             <span class="badge bg-primary text-white p-2 shadow-sm font-monospace">Statement of Account</span>
-                        </div>
-                    `);
+                    if (isCombined && res.linked_vendor) {
+                        let custBal = parseFloat(res.customer_closing || 0);
+                        let vendBal = parseFloat(res.vendor_closing || 0);
+                        $("#ledgerHeader").html(`
+                            <div>
+                                <h6 class="fw-bold text-dark mb-0">
+                                    ${res.customer.customer_name}
+                                    <span class="badge bg-primary ms-2" style="font-size:0.70rem;">Combined: Customer + Vendor (${res.linked_vendor.name})</span>
+                                </h6>
+                                <small class="text-muted">
+                                    Period: <strong>${displayStart}</strong> to <strong>${displayEnd}</strong>
+                                    &nbsp;|&nbsp; Sales (Customer): <strong>Rs ${Math.abs(custBal).toLocaleString(undefined, {minimumFractionDigits: 2})} ${custBal >= 0 ? 'Dr' : 'Cr'}</strong>
+                                    &nbsp;|&nbsp; Purchases (Vendor): <strong>Rs ${Math.abs(vendBal).toLocaleString(undefined, {minimumFractionDigits: 2})} ${vendBal >= 0 ? 'Cr' : 'Dr'}</strong>
+                                </small>
+                            </div>
+                            <div>
+                                <span class="badge text-white p-2 shadow-sm font-monospace" style="background:#4f46e5 !important;">Combined Statement (Sale + Purchase)</span>
+                            </div>
+                        `);
+                    } else {
+                        $("#ledgerHeader").html(`
+                            <div>
+                                <h6 class="fw-bold text-dark mb-0">${res.customer.customer_name}</h6>
+                                <small class="text-muted">Period: <strong>${displayStart}</strong> to <strong>${displayEnd}</strong></small>
+                            </div>
+                            <div>
+                                 <span class="badge bg-primary text-white p-2 shadow-sm font-monospace">Statement of Account</span>
+                            </div>
+                        `);
+                    }
 
                     let totalDebit = 0;
                     let totalCredit = 0;
                     let lastBalance = parseFloat(res.opening_balance);
+                    let openSign = lastBalance >= 0 ? 'Dr' : 'Cr';
 
                     // Update Top Metrics (Desktop & Mobile)
-                    let formattedOpening = 'Rs ' + lastBalance.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+                    let formattedOpening = 'Rs ' + Math.abs(lastBalance).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) + (isCombined ? (' ' + openSign) : '');
                     $('#pillOpeningBalance, #mobPillOpeningBalance').text(formattedOpening);
 
                     // Desktop Opening Row
@@ -631,7 +731,7 @@
                             <td class="text-end">-</td>
                             <td class="text-end">-</td>
                             <td class="text-end text-dark">
-                                Rs ${lastBalance.toLocaleString(undefined, {minimumFractionDigits: 2})} 
+                                Rs ${Math.abs(lastBalance).toLocaleString(undefined, {minimumFractionDigits: 2})} <small class="text-muted">${openSign}</small>
                             </td>
                         </tr>
                     `;
@@ -640,7 +740,7 @@
                         <div class="mob-card p-2.5 p-2 mb-2 bg-light">
                             <div class="d-flex justify-content-between align-items-center">
                                 <strong class="text-dark" style="font-size: 12.5px;">Opening Balance (B/F)</strong>
-                                <strong class="text-dark" style="font-size: 13px;">Rs ${lastBalance.toLocaleString(undefined, {minimumFractionDigits: 2})}</strong>
+                                <strong class="text-dark" style="font-size: 13px;">Rs ${Math.abs(lastBalance).toLocaleString(undefined, {minimumFractionDigits: 2})} ${openSign}</strong>
                             </div>
                         </div>
                     `;
@@ -654,7 +754,8 @@
 
                         let balLabel = lastBalance >= 0 ? 'Dr' : 'Cr';
                         let balClass = lastBalance >= 0 ? 'balance-positive' : 'balance-negative';
-                        let custName = t.customer_name || '-';
+                        let custName = t.customer_name || t.party_name || res.customer.customer_name || '-';
+                        let typeBadge = isCombined ? getEntryTypeBadge(t) : '';
 
                         // Desktop Row
                         html += `
@@ -663,7 +764,7 @@
                                 <td class="text-center"><span class="badge bg-light text-primary border font-monospace">${t.invoice ?? '-'}</span></td>
                                 <td class="fw-bold text-dark">${custName}</td>
                                 <td class="fw-semibold text-dark" style="font-size: 0.78rem; line-height: 1.35;">${t.products || '-'}</td>
-                                <td class="text-start text-muted" style="font-size: 0.76rem;">${t.description}</td>
+                                <td class="text-start text-muted" style="font-size: 0.76rem;">${typeBadge}${t.description}</td>
                                 <td class="text-end text-danger fw-semibold">${debit > 0 ? 'Rs ' + debit.toLocaleString(undefined, {minimumFractionDigits: 2}) : '-'}</td>
                                 <td class="text-end text-success fw-semibold">${credit > 0 ? 'Rs ' + credit.toLocaleString(undefined, {minimumFractionDigits: 2}) : '-'}</td>
                                 <td class="text-end fw-bold ${balClass}">
@@ -677,7 +778,10 @@
                         mobHtml += `
                             <div class="mob-card p-2.5 p-2 mb-2">
                                 <div class="d-flex justify-content-between align-items-center mb-1">
-                                    <span class="badge bg-light text-primary border font-monospace">${t.invoice ?? 'REF'}</span>
+                                    <div>
+                                        <span class="badge bg-light text-primary border font-monospace">${t.invoice ?? 'REF'}</span>
+                                        ${typeBadge}
+                                    </div>
                                     <small class="text-muted" style="font-size: 10.5px;">${t.date}</small>
                                 </div>
                                 <div class="mb-1">
@@ -778,7 +882,15 @@
                         selectedZoneText = 'All Zones';
                     }
                     $('#printZoneName').text(selectedZoneText);
-                    $('#printCustomerName').text(res.customer.customer_name);
+                    if (isCombined && res.linked_vendor) {
+                        $('#printStatementTitle').text('Combined Party Ledger Statement (Customer + Vendor)');
+                        $('#printPartyLabel').text('Party:');
+                        $('#printCustomerName').text(`${res.customer.customer_name} (Customer) + ${res.linked_vendor.name} (Vendor)`);
+                    } else {
+                        $('#printStatementTitle').text('Customer Ledger Statement');
+                        $('#printPartyLabel').text('Customer:');
+                        $('#printCustomerName').text(res.customer.customer_name);
+                    }
                     $('#printReportPeriod').html(`Period: <strong>${displayStart}</strong> to <strong>${displayEnd}</strong>`);
                     $('#printOpeningBal').text(formattedOpening);
                     $('#printTotalDebit').text(formattedDebit);

@@ -135,8 +135,11 @@ class CustomerController extends Controller
         $latestId = 'CUST-'.str_pad(Customer::max('id') + 1, 4, '0', STR_PAD_LEFT);
         $salesOfficers = SalesOfficer::orderBy('name')->get();
         $zones = Zone::orderBy('zone')->get();
+        $availableVendors = \App\Models\Vendor::where(function ($q) {
+            $q->where('is_both', false)->orWhereNull('linked_customer_id');
+        })->orderBy('name')->get(['id', 'name', 'phone']);
 
-        return view('admin_panel.customers.create', compact('latestId', 'salesOfficers', 'zones'));
+        return view('admin_panel.customers.create', compact('latestId', 'salesOfficers', 'zones', 'availableVendors'));
     }
 
     public function store(Request $request)
@@ -163,7 +166,13 @@ class CustomerController extends Controller
             'sales_officer_id' => 'nullable|exists:sales_officers,id',
             'payment_reminder_date' => 'nullable|date',
             'reminder_day'     => 'nullable|string',
+            'is_both'          => 'nullable|boolean',
+            'linked_vendor_id' => 'nullable|exists:vendors,id',
         ]);
+
+        $isBoth = $request->boolean('is_both');
+        $linkVendorId = $request->filled('linked_vendor_id') ? (int) $request->input('linked_vendor_id') : null;
+        unset($data['is_both'], $data['linked_vendor_id']);
 
         if (empty($data['customer_id'])) {
             $data['customer_id'] = 'CUST-'.str_pad(\App\Models\Customer::max('id') + 1, 4, '0', STR_PAD_LEFT);
@@ -182,11 +191,26 @@ class CustomerController extends Controller
             $balanceService->syncCustomerOpeningBalance($customer, 0, $opening);
         }
 
+        $linkedVendor = null;
+        if ($isBoth) {
+            try {
+                $linkedVendor = app(\App\Services\DualPartyService::class)
+                    ->syncFromCustomer($customer, true, $linkVendorId);
+                $customer->refresh();
+            } catch (\InvalidArgumentException $e) {
+                if ($request->ajax()) {
+                    return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+                }
+                return redirect()->back()->withInput()->with('error', $e->getMessage());
+            }
+        }
+
         if ($request->ajax()) {
             return response()->json([
                 'success' => true,
                 'message' => 'Customer created successfully.',
-                'customer' => $customer
+                'customer' => $customer,
+                'linked_vendor' => $linkedVendor,
             ]);
         }
 
@@ -195,11 +219,20 @@ class CustomerController extends Controller
 
     public function edit($id)
     {
-        $customer = Customer::findOrFail($id);
+        $customer = Customer::with('linkedVendor')->findOrFail($id);
         $salesOfficers = SalesOfficer::orderBy('name')->get();
         $zones = Zone::orderBy('zone')->get();
+        $availableVendors = \App\Models\Vendor::where(function ($q) use ($customer) {
+            $q->where('is_both', false)
+              ->orWhereNull('linked_customer_id')
+              ->orWhere('id', $customer->linked_vendor_id);
+        })->orderBy('name')->get(['id', 'name', 'phone']);
 
-        return view('admin_panel.customers.edit', compact('customer', 'salesOfficers', 'zones'));
+        $hasVendorTransactions = $customer->linked_vendor_id
+            ? app(\App\Services\DualPartyService::class)->vendorHasTransactions((int) $customer->linked_vendor_id)
+            : false;
+
+        return view('admin_panel.customers.edit', compact('customer', 'salesOfficers', 'zones', 'availableVendors', 'hasVendorTransactions'));
     }
 
     public function update(Request $request, $id)
@@ -207,7 +240,12 @@ class CustomerController extends Controller
         $customer = Customer::findOrFail($id);
         $oldOpeningBalance = (float) ($customer->opening_balance ?? 0);
 
-        $data = $request->except('_token');
+        $request->validate([
+            'is_both'          => 'nullable|boolean',
+            'linked_vendor_id' => 'nullable|exists:vendors,id',
+        ]);
+
+        $data = $request->except(['_token', 'is_both', 'linked_vendor_id']);
         $customer->update($data);
 
         $newOpeningBalance = isset($data['opening_balance']) ? (float) $data['opening_balance'] : $oldOpeningBalance;
@@ -216,12 +254,25 @@ class CustomerController extends Controller
         $balanceService = app(\App\Services\BalanceService::class);
         $balanceService->syncCustomerOpeningBalance($customer, $oldOpeningBalance, $newOpeningBalance);
 
+        $isBoth = $request->boolean('is_both');
+        $linkVendorId = $request->filled('linked_vendor_id') ? (int) $request->input('linked_vendor_id') : null;
+
+        try {
+            app(\App\Services\DualPartyService::class)
+                ->syncFromCustomer($customer->fresh(), $isBoth, $linkVendorId);
+        } catch (\InvalidArgumentException $e) {
+            return redirect()->back()->withInput()->with('error', $e->getMessage());
+        }
+
         return redirect()->route('customers.index')->with('success', 'Customer updated successfully.');
     }
 
     public function destroy($id)
     {
         $customer = Customer::findOrFail($id);
+        if ($customer->linked_vendor_id) {
+            app(\App\Services\DualPartyService::class)->unlinkFromCustomer($customer);
+        }
         $customer->delete();
 
         return redirect()->route('customers.index')->with('success', 'Customer deleted successfully.');
@@ -234,10 +285,15 @@ class CustomerController extends Controller
     {
         if (Auth::check()) {
             
-            $customers = Customer::all();
+            $customers = Customer::with('linkedVendor')->orderBy('customer_name')->get();
             $ledgerData = collect([]);
             $openingBalance = 0;
             $closingBalance = 0;
+            $isCombined = false;
+            $selectedCustomer = null;
+            $linkedVendor = null;
+            $customerClosing = 0;
+            $vendorClosing = 0;
             
             if ($request->filled('customer_id')) {
                 // Auto-sync any unsynced receipt vouchers
@@ -263,11 +319,27 @@ class CustomerController extends Controller
                         $endDate = date('Y-m-d', strtotime($request->to_date));
                     }
                 }
-                
-                $data = $balanceService->getCustomerLedger($request->customer_id, $startDate, $endDate);
+
+                $selectedCustomer = Customer::with('linkedVendor')->find($request->customer_id);
+                $wantCombine = $request->boolean('combine');
+
+                if ($wantCombine && $selectedCustomer && $selectedCustomer->isDualParty()) {
+                    $data = $balanceService->getCombinedLedger(
+                        $selectedCustomer->id,
+                        (int) $selectedCustomer->linked_vendor_id,
+                        $startDate,
+                        $endDate
+                    );
+                    $isCombined = true;
+                    $linkedVendor = $data['vendor'];
+                    $customerClosing = (float) ($data['customer_closing'] ?? 0);
+                    $vendorClosing = (float) ($data['vendor_closing'] ?? 0);
+                } else {
+                    $data = $balanceService->getCustomerLedger($request->customer_id, $startDate, $endDate);
+                }
                 
                 $openingBalance = $data['opening_balance'];
-                $closingBalance = $data['closing_balance'];
+                $closingBalance = $data['closing_balance'] ?? $openingBalance;
                 
                 // transform for view
                 $ledgerData = collect($data['transactions'])->map(function($t) use ($data) {
@@ -278,7 +350,8 @@ class CustomerController extends Controller
                         'debit' => $t['debit'],
                         'credit' => $t['credit'],
                         'closing_balance' => $t['balance'],
-                        // We act as if previous balance is calculated, but views usually use these explicitly now
+                        'party_role' => $t['party_role'] ?? 'Customer',
+                        'entry_type' => $t['entry_type'] ?? (($t['debit'] ?? 0) > 0 ? 'Sale' : 'Receipt'),
                         'previous_balance' => $t['balance'] - ($t['debit'] - $t['credit']) 
                     ];
                 });
@@ -290,6 +363,11 @@ class CustomerController extends Controller
                 'customers' => $customers,
                 'opening_balance' => $openingBalance,
                 'closing_balance' => $closingBalance,
+                'is_combined' => $isCombined,
+                'selectedCustomer' => $selectedCustomer,
+                'linkedVendor' => $linkedVendor,
+                'customer_closing' => $customerClosing,
+                'vendor_closing' => $vendorClosing,
             ]);
             
         } else {

@@ -452,14 +452,17 @@
 
             {{-- Modern Single-Row Filter System (Exact Sales UI) --}}
             <div class="erp-filter-card">
-                <form method="GET" action="{{ route('customers.ledger') }}" class="erp-filter-single-row" autocomplete="off">
+                <form method="GET" action="{{ route('customers.ledger') }}" id="customerLedgerForm" class="erp-filter-single-row" autocomplete="off">
+                    <input type="hidden" name="combine" id="combineInput" value="{{ !empty($is_combined) ? '1' : '0' }}">
                     <div class="erp-filter-item erp-item-customer">
                         <label class="erp-filter-label"><i class="fas fa-user text-primary"></i> Select Customer</label>
-                        <select name="customer_id" class="form-select erp-filter-input select2">
-                            <option value="">-- All Customers --</option>
+                        <select name="customer_id" id="ledgerCustomerSelect" class="form-select erp-filter-input select2">
+                            <option value="" data-is-both="0">-- All Customers --</option>
                             @foreach ($customers as $cust)
-                                <option value="{{ $cust->id }}" {{ request('customer_id') == $cust->id ? 'selected' : '' }}>
-                                    {{ $cust->customer_name }} {{ $cust->customer_id ? '(' . $cust->customer_id . ')' : '' }}
+                                <option value="{{ $cust->id }}"
+                                        data-is-both="{{ !empty($cust->is_both) && !empty($cust->linked_vendor_id) ? '1' : '0' }}"
+                                        {{ request('customer_id') == $cust->id ? 'selected' : '' }}>
+                                    {{ $cust->customer_name }} {{ $cust->customer_id ? '(' . $cust->customer_id . ')' : '' }}@if(!empty($cust->is_both) && !empty($cust->linked_vendor_id)) [Both]@endif
                                 </option>
                             @endforeach
                         </select>
@@ -483,10 +486,31 @@
                             <button type="submit" class="btn btn-erp-pill-primary" title="Apply Filter">
                                 <i class="fas fa-filter"></i> <span>Filter</span>
                             </button>
+                            <button type="button" id="btnCombineCustomer"
+                                    class="btn {{ !empty($is_combined) ? 'btn-erp-pill-primary' : 'btn-erp-pill-outline' }}"
+                                    style="display: none; {{ !empty($is_combined) ? 'background-color:#4f46e5 !important; border-color:#4f46e5 !important;' : '' }}"
+                                    title="Combine Customer + Vendor Ledger">
+                                <i class="fas fa-layer-group"></i> <span>{{ !empty($is_combined) ? 'Combined ON' : 'Combine' }}</span>
+                            </button>
                         </div>
                     </div>
                 </form>
             </div>
+
+            @if(!empty($is_combined) && !empty($linkedVendor))
+                <div class="alert alert-primary d-flex flex-wrap justify-content-between align-items-center gap-2 rounded-3 mb-3 py-2 px-3" style="background: #eef2ff; border: 1.5px solid #c7d2fe; color: #312e81;">
+                    <div class="small fw-semibold">
+                        <i class="fas fa-layer-group me-1 text-primary"></i>
+                        <strong>Combined Ledger Active:</strong>
+                        {{ $selectedCustomer->customer_name ?? '' }} (Customer) + {{ $linkedVendor->name }} (Vendor) — Showing Sale &amp; Purchase entries together.
+                    </div>
+                    <div class="small fw-bold">
+                        Customer: Rs. {{ number_format(abs($customer_closing ?? 0), 2) }} {{ ($customer_closing ?? 0) >= 0 ? 'Dr' : 'Cr' }}
+                        &nbsp;|&nbsp;
+                        Vendor: Rs. {{ number_format(abs($vendor_closing ?? 0), 2) }} {{ ($vendor_closing ?? 0) >= 0 ? 'Cr' : 'Dr' }}
+                    </div>
+                </div>
+            @endif
 
             @php
                 $totalDebit = $CustomerLedgers->sum('debit');
@@ -514,7 +538,7 @@
                 <div class="col-6 col-md-3">
                     <div class="erp-kpi-card">
                         <div>
-                            <div class="erp-kpi-label">Total Debit (Sales)</div>
+                            <div class="erp-kpi-label">{{ !empty($is_combined) ? 'Total Debit (Sales + Pay)' : 'Total Debit (Sales)' }}</div>
                             <div class="erp-kpi-value text-success">
                                 Rs. {{ number_format($totalDebit, 2) }}
                             </div>
@@ -528,7 +552,7 @@
                 <div class="col-6 col-md-3">
                     <div class="erp-kpi-card">
                         <div>
-                            <div class="erp-kpi-label">Total Credit (Paid)</div>
+                            <div class="erp-kpi-label">{{ !empty($is_combined) ? 'Total Credit (Purch + Rec)' : 'Total Credit (Paid)' }}</div>
                             <div class="erp-kpi-value text-warning" style="color: #d97706 !important;">
                                 Rs. {{ number_format($totalCredit, 2) }}
                             </div>
@@ -608,6 +632,20 @@
 
                                         {{-- Description / Particulars --}}
                                         <td>
+                                            @if(!empty($is_combined) && !empty($ledger->entry_type))
+                                                @php
+                                                    $et = $ledger->entry_type;
+                                                    $etCls = match($et) {
+                                                        'Sale' => 'bg-primary text-white',
+                                                        'Purchase' => 'bg-dark text-white',
+                                                        'Receipt' => 'bg-success text-white',
+                                                        'Payment' => 'bg-warning text-dark',
+                                                        'Sale Return', 'Purchase Return' => 'bg-danger text-white',
+                                                        default => 'bg-info text-dark',
+                                                    };
+                                                @endphp
+                                                <span class="badge {{ $etCls }} me-1" style="font-size: 0.65rem;">{{ $et }}</span>
+                                            @endif
                                             <span class="text-dark fw-semibold" style="font-size: 0.78rem;">
                                                 {{ $ledger->description }}
                                             </span>
@@ -676,6 +714,30 @@
                 width: '100%'
             });
         }
+
+        function toggleCustomerCombineBtn() {
+            let $sel = $('#ledgerCustomerSelect option:selected');
+            let isBoth = $sel.val() && $sel.attr('data-is-both') === '1';
+            if (isBoth) {
+                $('#btnCombineCustomer').css('display', 'inline-flex');
+            } else {
+                $('#btnCombineCustomer').hide();
+                $('#combineInput').val('0');
+            }
+        }
+
+        toggleCustomerCombineBtn();
+
+        $('#ledgerCustomerSelect').on('change', function() {
+            $('#combineInput').val('0');
+            toggleCustomerCombineBtn();
+        });
+
+        $('#btnCombineCustomer').on('click', function() {
+            let curr = $('#combineInput').val();
+            $('#combineInput').val(curr === '1' ? '0' : '1');
+            $('#customerLedgerForm').submit();
+        });
     });
 </script>
 @endpush

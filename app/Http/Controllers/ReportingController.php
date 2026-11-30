@@ -1692,7 +1692,10 @@ class ReportingController extends Controller
 
     public function customer_ledger_report()
     {
-        $customers = DB::table('customers')->select('id', 'customer_name', 'zone')->get();
+        $customers = DB::table('customers')
+            ->select('id', 'customer_name', 'zone', 'is_both', 'linked_vendor_id')
+            ->orderBy('customer_name')
+            ->get();
         $zones = \App\Models\Zone::orderBy('zone')->get();
 
         return view('admin_panel.reporting.customer_ledger_report', compact('customers', 'zones'));
@@ -1704,6 +1707,7 @@ class ReportingController extends Controller
         $zoneId = $request->zone_id;
         $start = $request->start_date ?: '2000-01-01';
         $end = $request->end_date ?: date('Y-m-d');
+        $combine = $request->boolean('combine');
 
         $balanceService = app(\App\Services\BalanceService::class);
 
@@ -1820,9 +1824,15 @@ class ReportingController extends Controller
         }
 
         // Single customer
-        $customer = DB::table('customers')->where('id', $customerId)->first();
+        $customer = \App\Models\Customer::with('linkedVendor')->find($customerId);
         if (!$customer) {
             return response()->json(['error' => 'Customer not found'], 400);
+        }
+
+        if ($combine && $customer->isDualParty()) {
+            return response()->json(
+                $this->buildCombinedLedgerPayload($customer->id, (int) $customer->linked_vendor_id, $start, $end)
+            );
         }
 
         $ledgerData = $balanceService->getCustomerLedger($customerId, $start, $end);
@@ -1929,15 +1939,160 @@ class ReportingController extends Controller
     }
 
     /**
+     * Build map of purchase invoice/return numbers to product names
+     */
+    private function getPurchaseProductsMap($transactions): array
+    {
+        $purchaseNos = [];
+        $returnNos = [];
+        foreach ($transactions as $t) {
+            $desc = is_array($t) ? ($t['description'] ?? '') : ($t->description ?? '');
+            if (preg_match('/Purchase Invoice #(\S+)/', $desc, $m)) {
+                $purchaseNos[] = $m[1];
+            } elseif (preg_match('/Purchase Return #(\S+)/', $desc, $m)) {
+                $returnNos[] = $m[1];
+            }
+        }
+
+        $purchasesMap = [];
+        if (!empty($purchaseNos)) {
+            $purchases = \App\Models\Purchase::whereIn('invoice_no', array_unique($purchaseNos))
+                ->with(['items.product'])
+                ->get();
+            foreach ($purchases as $p) {
+                $prods = $p->items->map(function ($it) {
+                    return $it->product ? ($it->product->item_name ?? $it->product->name ?? '') : '';
+                })->filter()->unique()->values()->all();
+                $purchasesMap[$p->invoice_no] = !empty($prods) ? implode(', ', $prods) : '-';
+            }
+        }
+
+        $returnsMap = [];
+        if (!empty($returnNos)) {
+            $returns = \App\Models\PurchaseReturn::whereIn('return_invoice', array_unique($returnNos))
+                ->with(['items.product'])
+                ->get();
+            foreach ($returns as $r) {
+                $prods = $r->items->map(function ($it) {
+                    return $it->product ? ($it->product->item_name ?? $it->product->name ?? '') : '';
+                })->filter()->unique()->values()->all();
+                $returnsMap[$r->return_invoice] = !empty($prods) ? implode(', ', $prods) : '-';
+            }
+        }
+
+        return ['purchases' => $purchasesMap, 'returns' => $returnsMap];
+    }
+
+    /**
+     * Shared payload builder for Combined Customer + Vendor Ledger AJAX endpoints
+     */
+    private function buildCombinedLedgerPayload(int $customerId, int $vendorId, string $start, string $end): array
+    {
+        $balanceService = app(\App\Services\BalanceService::class);
+        $ledgerData = $balanceService->getCombinedLedger($customerId, $vendorId, $start, $end);
+
+        $saleMaps = $this->getInvoiceProductsMap($ledgerData['transactions']);
+        $purchaseMaps = $this->getPurchaseProductsMap($ledgerData['transactions']);
+
+        $transactions = collect($ledgerData['transactions'])->map(function ($row) use ($saleMaps, $purchaseMaps, $ledgerData) {
+            $desc = $row['description'] ?? '';
+            $role = $row['party_role'] ?? 'Customer';
+            $entryType = $row['entry_type'] ?? ($role === 'Customer' ? 'Sale' : 'Purchase');
+
+            $accountName = '';
+            if ($role === 'Customer' && ($row['credit'] ?? 0) > 0 && ($row['source_type'] ?? null)) {
+                $accountName = $this->getPaymentAccountName($row['source_type'], $row['source_id'], false);
+            } elseif ($role === 'Vendor' && ($row['debit'] ?? 0) > 0 && ($row['source_type'] ?? null)) {
+                $accountName = $this->getPaymentAccountName($row['source_type'], $row['source_id'], true);
+            }
+            if ($accountName) {
+                $desc .= ' [A/C: ' . $accountName . ']';
+            }
+
+            $ref = '-';
+            if (preg_match('/Purchase Invoice #(\S+)/', $desc, $m)) {
+                $ref = $m[1];
+            } elseif (preg_match('/Purchase Return #(\S+)/', $desc, $m)) {
+                $ref = $m[1];
+            } elseif (preg_match('/Invoice #(\S+)/', $desc, $m)) {
+                $ref = $m[1];
+            } elseif (preg_match('/Receipt #(\S+)/', $desc, $m)) {
+                $ref = $m[1];
+            } elseif (preg_match('/Payment #(\S+)/', $desc, $m)) {
+                $ref = $m[1];
+            } elseif (preg_match('/(?:Return|SR) #(\S+)/', $desc, $m)) {
+                $ref = $m[1];
+            } elseif (preg_match('/(PUR-\S+|PV-\S+|RV-\S+)/', $desc, $m)) {
+                $ref = $m[1];
+            }
+
+            $productName = '-';
+            if ($role === 'Customer') {
+                if (($entryType === 'Sale' || stripos($desc, 'Sale Invoice') !== false) && isset($saleMaps['sales'][$ref])) {
+                    $productName = $saleMaps['sales'][$ref];
+                } elseif (stripos($desc, 'Sale Return') !== false && isset($saleMaps['returns'][$ref])) {
+                    $productName = $saleMaps['returns'][$ref];
+                }
+            } else {
+                if (($entryType === 'Purchase' || stripos($desc, 'Purchase Invoice') !== false) && isset($purchaseMaps['purchases'][$ref])) {
+                    $productName = $purchaseMaps['purchases'][$ref];
+                } elseif (stripos($desc, 'Purchase Return') !== false && isset($purchaseMaps['returns'][$ref])) {
+                    $productName = $purchaseMaps['returns'][$ref];
+                }
+            }
+
+            $entryDate = $row['date'];
+            $formattedDate = ($entryDate instanceof \Carbon\Carbon)
+                ? $entryDate->format('d-M-Y')
+                : \Carbon\Carbon::parse($entryDate)->format('d-M-Y');
+
+            return [
+                'date'          => $formattedDate,
+                'invoice'       => $ref,
+                'products'      => $productName,
+                'party_role'    => $role,
+                'entry_type'    => $entryType,
+                'party_name'    => $role === 'Customer'
+                    ? ($ledgerData['customer']->customer_name ?? '-')
+                    : ($ledgerData['vendor']->name ?? '-'),
+                'customer_name' => $role === 'Customer'
+                    ? ($ledgerData['customer']->customer_name ?? '-')
+                    : ($ledgerData['vendor']->name ?? '-') . ' (Vendor)',
+                'vendor_name'   => $role === 'Vendor'
+                    ? ($ledgerData['vendor']->name ?? '-')
+                    : ($ledgerData['customer']->customer_name ?? '-') . ' (Customer)',
+                'description'   => $desc,
+                'debit'         => $row['debit'] ?? 0,
+                'credit'        => $row['credit'] ?? 0,
+                'balance'       => $row['balance'] ?? 0,
+            ];
+        });
+
+        return [
+            'is_combined'      => true,
+            'customer'         => $ledgerData['customer'],
+            'vendor'           => $ledgerData['vendor'],
+            'linked_vendor'    => $ledgerData['vendor'],
+            'linked_customer'  => $ledgerData['customer'],
+            'opening_balance'  => $ledgerData['opening_balance'],
+            'closing_balance'  => $ledgerData['closing_balance'],
+            'customer_closing' => $ledgerData['customer_closing'],
+            'vendor_closing'   => $ledgerData['vendor_closing'],
+            'transactions'     => $transactions,
+            'report_period'    => "$start to $end",
+        ];
+    }
+
+    /**
      * Get the payment account name from voucher source
      */
-    private function getPaymentAccountName($sourceType, $sourceId)
+    private function getPaymentAccountName($sourceType, $sourceId, bool $isVendorPayment = false)
     {
         try {
             if ($sourceType === \App\Models\VoucherMaster::class && $sourceId) {
-                // Look at VoucherDetail for the debit side (cash/bank account)
+                $col = $isVendorPayment ? 'credit' : 'debit';
                 $voucherDetail = \App\Models\VoucherDetail::where('voucher_master_id', $sourceId)
-                    ->where('debit', '>', 0)
+                    ->where($col, '>', 0)
                     ->first();
                 if ($voucherDetail && $voucherDetail->account_id) {
                     $account = \App\Models\Account::find($voucherDetail->account_id);
@@ -1958,7 +2113,10 @@ class ReportingController extends Controller
 
     public function vendor_ledger_report()
     {
-        $vendors = DB::table('vendors')->select('id', 'name')->orderBy('name')->get();
+        $vendors = DB::table('vendors')
+            ->select('id', 'name', 'is_both', 'linked_customer_id')
+            ->orderBy('name')
+            ->get();
 
         return view('admin_panel.reporting.vendor_ledger_report', compact('vendors'));
     }
@@ -1968,6 +2126,7 @@ class ReportingController extends Controller
         $vendorId = $request->vendor_id;
         $start = $request->start_date ?: '2000-01-01';
         $end = $request->end_date ?: date('Y-m-d');
+        $combine = $request->boolean('combine');
 
         $balanceService = app(\App\Services\BalanceService::class);
 
@@ -1999,7 +2158,7 @@ class ReportingController extends Controller
 
                     $accountName = '';
                     if ($row['debit'] > 0 && ($row['source_type'] ?? null)) {
-                        $accountName = $this->getPaymentAccountName($row['source_type'], $row['source_id']);
+                        $accountName = $this->getPaymentAccountName($row['source_type'], $row['source_id'], true);
                     }
                     if ($accountName) {
                         $desc .= ' [A/C: ' . $accountName . ']';
@@ -2060,9 +2219,15 @@ class ReportingController extends Controller
         }
 
         // Single vendor
-        $vendor = DB::table('vendors')->where('id', $vendorId)->first();
+        $vendor = \App\Models\Vendor::with('linkedCustomer')->find($vendorId);
         if (!$vendor) {
             return response()->json(['error' => 'Vendor not found'], 400);
+        }
+
+        if ($combine && $vendor->isDualParty()) {
+            return response()->json(
+                $this->buildCombinedLedgerPayload((int) $vendor->linked_customer_id, $vendor->id, $start, $end)
+            );
         }
 
         $ledgerData = $balanceService->getVendorLedger($vendorId, $start, $end);
@@ -2072,7 +2237,7 @@ class ReportingController extends Controller
 
             $accountName = '';
             if ($row['debit'] > 0 && ($row['source_type'] ?? null)) {
-                $accountName = $this->getPaymentAccountName($row['source_type'], $row['source_id']);
+                $accountName = $this->getPaymentAccountName($row['source_type'], $row['source_id'], true);
             }
             if ($accountName) {
                 $desc .= ' [A/C: ' . $accountName . ']';
@@ -2456,7 +2621,8 @@ class ReportingController extends Controller
                     'title' => $c->customer_name,
                     'mobile' => $c->mobile,
                     'balance' => $balance,
-                    'type' => 'customer'
+                    'type' => 'customer',
+                    'is_both' => !empty($c->is_both),
                 ];
             }
         }
@@ -2492,7 +2658,8 @@ class ReportingController extends Controller
                     'title' => $v->name,
                     'mobile' => $v->phone,
                     'balance' => -$balance,
-                    'type' => 'vendor'
+                    'type' => 'vendor',
+                    'is_both' => !empty($v->is_both),
                 ];
             }
         }
@@ -2528,12 +2695,13 @@ class ReportingController extends Controller
                 'sr' => $sr++,
                 'id' => $p['id'] ?? null,
                 'type' => $p['type'] ?? 'customer',
+                'is_both' => $p['is_both'] ?? false,
                 'code' => $p['code'],
                 'title' => $p['title'],
                 'mobile' => $p['mobile'] ?? '-',
                 'receivable' => $receivable,
                 'payable' => $payable,
-                'notes' => '',
+                'notes' => !empty($p['is_both']) ? 'Both (C+V)' : '',
                 'ledger_url' => $ledgerUrl
             ];
 

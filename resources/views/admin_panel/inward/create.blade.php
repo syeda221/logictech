@@ -462,6 +462,11 @@
                     <div class="mb-2">
                         <textarea class="form-control" name="address" id="vaddress" placeholder="Address"></textarea>
                     </div>
+                    @include('admin_panel.partials.dual_party_toggle', [
+                        'mode' => 'vendor',
+                        'compact' => true,
+                        'uid' => 'inwardVendor',
+                    ])
                 </div>
                 <div class="modal-footer">
                     <button class="btn btn-primary">Save</button>

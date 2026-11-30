@@ -645,6 +645,9 @@
                                                 <div class="d-flex flex-column text-truncate">
                                                     <span class="fw-bold text-dark text-truncate" style="font-size: 0.80rem;" title="{{ $name }}">
                                                         {{ $name }}
+                                                        @if($customer->is_both)
+                                                            <span class="badge bg-primary text-white ms-1" style="font-size: 0.62rem; padding: 2px 6px; border-radius: 50px;" title="Both Customer & Vendor">Both (C+V)</span>
+                                                        @endif
                                                     </span>
                                                     <span class="text-muted text-truncate" style="font-size: 0.68rem; font-weight: 500;">
                                                         {{ $customer->customer_type ?: ($customer->zone ?: 'Standard') }}

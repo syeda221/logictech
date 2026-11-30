@@ -932,6 +932,13 @@
                                 <label class="form-label fw-bold">Address</label>
                                 <input type="text" class="form-control" name="address" placeholder="Full Address">
                             </div>
+                            <div class="col-12">
+                                @include('admin_panel.partials.dual_party_toggle', [
+                                    'mode' => 'customer',
+                                    'compact' => true,
+                                    'uid' => 'quoteCreateCust',
+                                ])
+                            </div>
                         </div>
                         <div class="mt-3 text-end">
                             <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-dismiss="modal">Cancel</button>

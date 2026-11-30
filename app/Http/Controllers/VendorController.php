@@ -14,8 +14,12 @@ class VendorController extends Controller
 {
     // Show all vendors
     public function index() {
-        $vendors = Vendor::all();
-        return view('admin_panel.vendors.index', compact('vendors'));
+        $vendors = Vendor::with('linkedCustomer')->get();
+        $availableCustomers = \App\Models\Customer::where(function ($q) {
+            $q->where('is_both', false)->orWhereNull('linked_vendor_id');
+        })->orderBy('customer_name')->get(['id', 'customer_id', 'customer_name', 'mobile', 'linked_vendor_id']);
+
+        return view('admin_panel.vendors.index', compact('vendors', 'availableCustomers'));
     }
 
     /**
@@ -29,7 +33,7 @@ class VendorController extends Controller
             $query->where('name', 'like', "%{$term}%")
                   ->orWhere('phone', 'like', "%{$term}%");
         }
-        $vendors = $query->get(['id', 'name', 'phone']);
+        $vendors = $query->get(['id', 'name', 'phone', 'is_both', 'linked_customer_id']);
         return response()->json([
             'status'  => 'success',
             'vendors' => $vendors
@@ -39,12 +43,23 @@ class VendorController extends Controller
     // Store or update vendor information
     public function store(Request $request)
     {
+        $request->validate([
+            'name'               => 'required|string|max:255',
+            'is_both'            => 'nullable|boolean',
+            'linked_customer_id' => 'nullable|exists:customers,id',
+        ]);
+
+        $isBoth = $request->boolean('is_both');
+        $linkCustomerId = $request->filled('linked_customer_id') ? (int) $request->input('linked_customer_id') : null;
+        $payload = $request->except(['_token', 'is_both', 'linked_customer_id']);
+
         if ($request->id) {
             // Update existing vendor (prevent balance update)
-            Vendor::findOrFail($request->id)->update($request->except('opening_balance'));
+            $vendor = Vendor::findOrFail($request->id);
+            $vendor->update(\Illuminate\Support\Arr::except($payload, ['opening_balance', 'id']));
         } else {
             // Create a new vendor and ledger entry
-            $vendor = Vendor::create($request->all());
+            $vendor = Vendor::create($payload);
 
             // Create ledger entry
             VendorLedger::create([
@@ -77,10 +92,25 @@ class VendorController extends Controller
             }
         }
 
+        $linkedCustomer = null;
+        try {
+            if ($isBoth || $vendor->is_both || $vendor->linked_customer_id) {
+                $linkedCustomer = app(\App\Services\DualPartyService::class)
+                    ->syncFromVendor($vendor->fresh(), $isBoth, $linkCustomerId);
+                $vendor->refresh();
+            }
+        } catch (\InvalidArgumentException $e) {
+            if ($request->ajax() || $request->wantsJson()) {
+                return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+            }
+            return back()->withInput()->with('error', $e->getMessage());
+        }
+
         if ($request->ajax() || $request->wantsJson()) {
             return response()->json([
                 'success' => true,
-                'vendor' => $vendor ?? Vendor::find($request->id),
+                'vendor' => $vendor,
+                'linked_customer' => $linkedCustomer,
                 'message' => 'Saved Successfully'
             ]);
         }
@@ -92,6 +122,10 @@ class VendorController extends Controller
     public function delete($id) {
     // Find the vendor by id, along with the related ledger entry using the 'ledger' relationship
     $vendor = Vendor::with('ledger')->findOrFail($id);
+
+    if ($vendor->linked_customer_id) {
+        app(\App\Services\DualPartyService::class)->unlinkFromVendor($vendor);
+    }
 
     // The vendor's ledger will be automatically deleted due to cascading delete
     $vendor->delete(); // Soft delete vendor
@@ -105,7 +139,7 @@ class VendorController extends Controller
     {
         if (Auth::check()) {
             // Get all ledgers
-            $VendorLedgers = VendorLedger::with('vendor')->get();
+            $VendorLedgers = VendorLedger::with('vendor.linkedCustomer')->get();
             
             // Recalculate balances from Journal Entries
             $balanceService = app(\App\Services\BalanceService::class);
@@ -204,19 +238,33 @@ class VendorController extends Controller
     }
 
     /**
-     * Show vendor ledger (journal-based)
+     * Show vendor ledger (journal-based, with optional combined Customer + Vendor mode)
      */
     public function ledger($vendorId)
     {
-        $vendor = Vendor::findOrFail($vendorId);
-        
+        $vendor = Vendor::with('linkedCustomer')->findOrFail($vendorId);
+
         // Get date range from request or default to current month
         $startDate = request('start_date', now()->startOfMonth()->format('Y-m-d'));
         $endDate = request('end_date', now()->endOfMonth()->format('Y-m-d'));
-        
+
         $balanceService = app(\App\Services\BalanceService::class);
-        $ledgerData = $balanceService->getVendorLedger($vendorId, $startDate, $endDate);
-        
+        $wantCombine = request()->boolean('combine');
+
+        if ($wantCombine && $vendor->isDualParty()) {
+            $ledgerData = $balanceService->getCombinedLedger(
+                (int) $vendor->linked_customer_id,
+                $vendor->id,
+                $startDate,
+                $endDate
+            );
+        } else {
+            $ledgerData = $balanceService->getVendorLedger($vendorId, $startDate, $endDate);
+            $ledgerData['is_combined'] = false;
+        }
+
+        $ledgerData['vendor'] = $vendor;
+
         return view('admin_panel.vendors.ledger', $ledgerData);
     }
     /**

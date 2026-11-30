@@ -264,8 +264,16 @@
     {{-- Header Row --}}
     <div class="vdetail-header d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
         <div>
-            <h3 class="vdetail-title"><i class="fas fa-receipt text-primary me-2"></i>Vendor Ledger Details</h3>
-            <div class="vdetail-sub">Transaction history for <span class="fw-bold text-primary">{{ $vendor->name }}</span></div>
+            <h3 class="vdetail-title">
+                <i class="fas fa-receipt text-primary me-2"></i>
+                {{ !empty($is_combined) ? 'Combined Party Ledger (Vendor + Customer)' : 'Vendor Ledger Details' }}
+            </h3>
+            <div class="vdetail-sub">
+                Transaction history for <span class="fw-bold text-primary">{{ $vendor->name }}</span>
+                @if($vendor->isDualParty() && $vendor->linkedCustomer)
+                    <span class="badge bg-primary text-white ms-1" style="font-size:0.70rem;">Also Customer: {{ $vendor->linkedCustomer->customer_name }}</span>
+                @endif
+            </div>
         </div>
         <div>
             <a href="{{ route('vendors-ledger') }}" class="btn-vdetail-back">
@@ -276,20 +284,30 @@
 
     {{-- Filter Card --}}
     <div class="filter-card">
-        <form method="GET" class="row g-3 align-items-end">
-            <div class="col-12 col-md-4">
+        <form method="GET" id="vendorDetailLedgerForm" class="row g-3 align-items-end">
+            <input type="hidden" name="combine" id="vendorCombineInput" value="{{ !empty($is_combined) ? '1' : '0' }}">
+            <div class="col-12 col-md-{{ $vendor->isDualParty() ? '3' : '4' }}">
                 <label class="form-label small text-secondary fw-bold mb-1">Start Date</label>
                 <input type="date" name="start_date" class="form-control px-3 py-2" value="{{ request('start_date', now()->startOfMonth()->format('Y-m-d')) }}" style="border-radius: 10px; border: 1.5px solid #cbd5e1;">
             </div>
-            <div class="col-12 col-md-4">
+            <div class="col-12 col-md-{{ $vendor->isDualParty() ? '3' : '4' }}">
                 <label class="form-label small text-secondary fw-bold mb-1">End Date</label>
                 <input type="date" name="end_date" class="form-control px-3 py-2" value="{{ request('end_date', now()->endOfMonth()->format('Y-m-d')) }}" style="border-radius: 10px; border: 1.5px solid #cbd5e1;">
             </div>
-            <div class="col-12 col-md-4">
-                <div class="filter-actions-grid">
+            <div class="col-12 col-md-{{ $vendor->isDualParty() ? '6' : '4' }}">
+                <div class="filter-actions-grid" style="{{ $vendor->isDualParty() ? 'grid-template-columns: 1.4fr 1.6fr 1fr 0.8fr;' : '' }}">
                     <button type="submit" class="btn btn-primary btn-filter-main">
                         <i class="fas fa-filter me-1"></i> Filter
                     </button>
+                    @if($vendor->isDualParty())
+                        <button type="button" id="btnCombineVendorLedger"
+                                class="btn {{ !empty($is_combined) ? 'btn-success' : 'btn-outline-primary' }}"
+                                style="border-radius: 10px; height: 42px; font-weight: 700; font-size: 0.82rem; display: flex; align-items: center; justify-content: center; gap: 6px;"
+                                title="Toggle Combined Vendor + Customer Ledger">
+                            <i class="fas fa-layer-group"></i>
+                            <span>{{ !empty($is_combined) ? 'Combined ON' : 'Combine' }}</span>
+                        </button>
+                    @endif
                     <a href="{{ route('vendor.ledger', $vendor->id) }}" class="btn btn-outline-secondary btn-filter-reset">Reset</a>
                     <button type="button" onclick="window.print()" class="btn btn-light btn-filter-print" title="Print Ledger">
                         <i class="fas fa-print"></i>
@@ -299,23 +317,56 @@
         </form>
     </div>
 
+    @if(!empty($is_combined) && $vendor->linkedCustomer)
+        <div class="alert alert-primary d-flex flex-wrap justify-content-between align-items-center gap-2 rounded-3 mb-3 py-2 px-3" style="background: #eef2ff; border: 1.5px solid #c7d2fe; color: #312e81;">
+            <div class="small fw-semibold">
+                <i class="fas fa-layer-group me-1 text-primary"></i>
+                <strong>Combined Statement:</strong> Showing both <strong>Purchase</strong> (Vendor) and <strong>Sale</strong> (Customer) entries.
+            </div>
+            <div class="small fw-bold">
+                Vendor: Rs. {{ number_format(abs($vendor_closing ?? 0), 2) }} {{ ($vendor_closing ?? 0) >= 0 ? 'Cr' : 'Dr' }}
+                &nbsp;|&nbsp;
+                Customer: Rs. {{ number_format(abs($customer_closing ?? 0), 2) }} {{ ($customer_closing ?? 0) >= 0 ? 'Dr' : 'Cr' }}
+            </div>
+        </div>
+    @endif
+
+    @php
+        $isCombinedFlag = !empty($is_combined);
+        $openSign = $isCombinedFlag
+            ? ($opening_balance >= 0 ? 'Dr' : 'Cr')
+            : ($opening_balance >= 0 ? 'Cr' : 'Dr');
+        $closeSign = $isCombinedFlag
+            ? ($closing_balance >= 0 ? 'Dr' : 'Cr')
+            : ($closing_balance >= 0 ? 'Cr' : 'Dr');
+        $closeIsPayable = $isCombinedFlag ? ($closing_balance < 0) : ($closing_balance > 0);
+        $closeIsAdvanceOrRec = $isCombinedFlag ? ($closing_balance > 0) : ($closing_balance < 0);
+    @endphp
+
     {{-- Summary KPI Cards --}}
     <div class="row g-3 mb-4">
         <div class="col-12 col-md-4">
             <div class="kpi-card">
                 <div class="kpi-lbl">Opening Balance</div>
-                <div class="kpi-val text-dark">Rs. {{ number_format((float)$opening_balance, 2) }}</div>
+                <div class="kpi-val text-dark">
+                    Rs. {{ number_format(abs((float)$opening_balance), 2) }}
+                    <small class="text-muted fs-6">{{ $openSign }}</small>
+                </div>
                 <div class="small text-muted mt-1">As of {{ \Carbon\Carbon::parse(request('start_date', now()->startOfMonth()))->format('d/m/Y') }}</div>
             </div>
         </div>
         <div class="col-12 col-md-4">
-            <div class="kpi-card {{ $closing_balance > 0 ? 'kpi-closing-payable' : ($closing_balance < 0 ? 'kpi-closing-advance' : '') }}">
+            <div class="kpi-card {{ $closeIsPayable ? 'kpi-closing-payable' : ($closeIsAdvanceOrRec ? 'kpi-closing-advance' : '') }}">
                 <div class="kpi-lbl {{ $closing_balance != 0 ? 'text-white-50' : '' }}">Closing Balance</div>
                 <div class="kpi-val {{ $closing_balance != 0 ? 'text-white' : 'text-dark' }}">
                     Rs. {{ number_format(abs((float)$closing_balance), 2) }}
                 </div>
                 <div class="small mt-1 {{ $closing_balance != 0 ? 'text-white-50' : 'text-muted' }}">
-                    {{ $closing_balance > 0 ? 'To be Paid (Payable Cr)' : ($closing_balance < 0 ? 'Advance (Dr)' : 'Settled') }}
+                    @if($isCombinedFlag)
+                        {{ $closing_balance > 0 ? 'Net Receivable (Dr)' : ($closing_balance < 0 ? 'Net Payable (Cr)' : 'Settled') }}
+                    @else
+                        {{ $closing_balance > 0 ? 'To be Paid (Payable Cr)' : ($closing_balance < 0 ? 'Advance (Dr)' : 'Settled') }}
+                    @endif
                 </div>
             </div>
         </div>
@@ -358,6 +409,11 @@
                         </tr>
                     @else
                         @foreach ($transactions as $txn)
+                            @php
+                                $rowBal = (float) ($txn['balance'] ?? 0);
+                                $rowBalSign = $isCombinedFlag ? ($rowBal >= 0 ? 'Dr' : 'Cr') : ($rowBal >= 0 ? 'Cr' : 'Dr');
+                                $rowBalPayable = $isCombinedFlag ? ($rowBal < 0) : ($rowBal > 0);
+                            @endphp
                             <tr>
                                 <td class="ps-4 fw-semibold text-dark">
                                     {{ \Carbon\Carbon::parse($txn['date'])->format('d/m/Y') }}
@@ -369,12 +425,25 @@
                                 <td class="text-end font-monospace text-dark">
                                     {{ $txn['credit'] > 0 ? number_format((float)$txn['credit'], 2) : '—' }}
                                 </td>
-                                <td class="text-end fw-bold font-monospace {{ $txn['balance'] > 0 ? 'text-danger' : 'text-success' }}">
-                                    Rs. {{ number_format(abs((float)$txn['balance']), 2) }}
-                                    <small class="fw-normal text-muted ms-1" style="font-size: 0.72rem;">{{ $txn['balance'] >= 0 ? 'Cr' : 'Dr' }}</small>
+                                <td class="text-end fw-bold font-monospace {{ $rowBalPayable ? 'text-danger' : 'text-success' }}">
+                                    Rs. {{ number_format(abs($rowBal), 2) }}
+                                    <small class="fw-normal text-muted ms-1" style="font-size: 0.72rem;">{{ $rowBalSign }}</small>
                                 </td>
                                 <td class="pe-4 text-center">
-                                    @if ($txn['source_type'] === 'App\\Models\\Purchase')
+                                    @if($isCombinedFlag && !empty($txn['entry_type']))
+                                        @php
+                                            $et = $txn['entry_type'];
+                                            $etBadge = match($et) {
+                                                'Sale' => 'bg-primary text-white',
+                                                'Purchase' => 'bg-dark text-white',
+                                                'Receipt' => 'bg-success text-white',
+                                                'Payment' => 'bg-warning text-dark',
+                                                'Sale Return', 'Purchase Return' => 'bg-danger text-white',
+                                                default => 'bg-info text-dark',
+                                            };
+                                        @endphp
+                                        <span class="badge {{ $etBadge }} rounded-pill px-3">{{ $et }}</span>
+                                    @elseif ($txn['source_type'] === 'App\\Models\\Purchase' || $txn['source_type'] === 'Purchase')
                                         <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3">Purchase</span>
                                     @elseif($txn['source_type'] === 'App\\Models\\VoucherMaster')
                                         @if ($txn['debit'] > 0)
@@ -395,9 +464,9 @@
                 <tfoot class="bg-light border-top">
                     <tr>
                         <td colspan="4" class="text-end py-3 fw-bold text-dark text-uppercase small">Closing Balance:</td>
-                        <td class="text-end py-3 fw-bold font-monospace {{ $closing_balance > 0 ? 'text-danger' : 'text-success' }}">
+                        <td class="text-end py-3 fw-bold font-monospace {{ $closeIsPayable ? 'text-danger' : 'text-success' }}">
                             Rs. {{ number_format(abs((float)$closing_balance), 2) }}
-                            <small class="fw-normal text-muted ms-1">{{ $closing_balance >= 0 ? 'Cr' : 'Dr' }}</small>
+                            <small class="fw-normal text-muted ms-1">{{ $closeSign }}</small>
                         </td>
                         <td></td>
                     </tr>
@@ -411,10 +480,17 @@
                 <div class="text-center py-4 text-muted">No transactions found in this period.</div>
             @else
                 @foreach ($transactions as $txn)
+                    @php
+                        $rowBal = (float) ($txn['balance'] ?? 0);
+                        $rowBalSign = $isCombinedFlag ? ($rowBal >= 0 ? 'Dr' : 'Cr') : ($rowBal >= 0 ? 'Cr' : 'Dr');
+                        $rowBalPayable = $isCombinedFlag ? ($rowBal < 0) : ($rowBal > 0);
+                    @endphp
                     <div class="vdetail-mcard">
                         <div class="vdetail-mcard-hdr">
                             <span class="fw-bold text-dark"><i class="far fa-calendar-alt me-1 text-primary"></i> {{ \Carbon\Carbon::parse($txn['date'])->format('d/m/Y') }}</span>
-                            @if ($txn['source_type'] === 'App\\Models\\Purchase')
+                            @if($isCombinedFlag && !empty($txn['entry_type']))
+                                <span class="badge bg-primary text-white rounded-pill px-2">{{ $txn['entry_type'] }}</span>
+                            @elseif ($txn['source_type'] === 'App\\Models\\Purchase' || $txn['source_type'] === 'Purchase')
                                 <span class="badge bg-primary-subtle text-primary border rounded-pill px-2">Purchase</span>
                             @elseif($txn['source_type'] === 'App\\Models\\VoucherMaster')
                                 @if ($txn['debit'] > 0)
@@ -442,8 +518,8 @@
                             </div>
                             <div class="text-end">
                                 <div class="text-muted" style="font-size: 0.72rem;">Running Balance</div>
-                                <div class="fw-bold {{ $txn['balance'] > 0 ? 'text-danger' : 'text-success' }}">
-                                    Rs. {{ number_format(abs((float)$txn['balance']), 2) }} <small>{{ $txn['balance'] >= 0 ? 'Cr' : 'Dr' }}</small>
+                                <div class="fw-bold {{ $rowBalPayable ? 'text-danger' : 'text-success' }}">
+                                    Rs. {{ number_format(abs($rowBal), 2) }} <small>{{ $rowBalSign }}</small>
                                 </div>
                             </div>
                         </div>
@@ -454,5 +530,18 @@
     </div>
 
 </div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        var btn = document.getElementById('btnCombineVendorLedger');
+        if (btn) {
+            btn.addEventListener('click', function() {
+                var inp = document.getElementById('vendorCombineInput');
+                inp.value = inp.value === '1' ? '0' : '1';
+                document.getElementById('vendorDetailLedgerForm').submit();
+            });
+        }
+    });
+</script>
 
 @endsection

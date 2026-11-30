@@ -2455,19 +2455,20 @@ class VoucherController extends Controller
             $balanceService = app(\App\Services\BalanceService::class);
 
             if ($type == 'vendor') {
-                $vendors = \Illuminate\Support\Facades\DB::table('vendors')->select('id', 'name as text', 'phone as mobile', 'address', 'opening_balance')->get();
+                $vendors = \Illuminate\Support\Facades\DB::table('vendors')->select('id', 'name as text', 'phone as mobile', 'address', 'opening_balance', 'is_both')->get();
                 foreach ($vendors as $vendor) {
                     $vendor->closing_balance = $balanceService->getVendorBalance($vendor->id);
                     $bal = number_format(abs($vendor->closing_balance), 0);
                     $lbl = $vendor->closing_balance >= 0 ? 'Cr' : 'Dr';
                     $prefix = $vendor->id ? '#VEND-' . str_pad($vendor->id, 4, '0', STR_PAD_LEFT) . ' - ' : '';
                     $phone = $vendor->mobile ? " ({$vendor->mobile})" : '';
-                    $vendor->text = "{$prefix}{$vendor->text}{$phone} (Bal: {$bal} {$lbl})";
+                    $bothTag = !empty($vendor->is_both) ? ' [Both]' : '';
+                    $vendor->text = "{$prefix}{$vendor->text}{$phone}{$bothTag} (Bal: {$bal} {$lbl})";
                     $data[] = $vendor;
                 }
             } elseif ($type == 'customer') {
                 $customers = \App\Models\Customer::where('customer_type', '!=', 'Walking Customer')
-                    ->get(['id', 'customer_id', 'customer_name', 'mobile', 'address', 'status', 'opening_balance']);
+                    ->get(['id', 'customer_id', 'customer_name', 'mobile', 'address', 'status', 'opening_balance', 'is_both']);
 
                 foreach ($customers as $customer) {
                     $customer->closing_balance = $balanceService->getCustomerBalance($customer->id);
@@ -2476,7 +2477,8 @@ class VoucherController extends Controller
                     
                     $prefix = $customer->customer_id ? "#{$customer->customer_id} - " : '';
                     $phone = $customer->mobile ? " ({$customer->mobile})" : '';
-                    $customer->text = "{$prefix}{$customer->customer_name}{$phone} (Bal: {$bal} {$lbl})";
+                    $bothTag = $customer->is_both ? ' [Both]' : '';
+                    $customer->text = "{$prefix}{$customer->customer_name}{$phone}{$bothTag} (Bal: {$bal} {$lbl})";
                     $customer->remarks = $customer->status;
                     $data[] = $customer;
                 }

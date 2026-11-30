@@ -54,8 +54,9 @@ class TechnicalDocumentOrderWorkflowTest extends TestCase
             'item_name' => 'Induction Melting Furnace For Copper Melting',
             'size_mode' => 'by_pieces',
             'pieces_per_box' => 1,
+            'total_m2' => 0,
             'sale_price_per_piece' => 150000,
-            'retail_price' => 150000,
+            'sale_price_per_box' => 150000,
             'is_active' => true,
             'item_type' => 'finish_goods',
         ]);

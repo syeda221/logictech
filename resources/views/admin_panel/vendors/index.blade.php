@@ -317,7 +317,12 @@
                                     <div class="vendor-avatar">
                                         {{ strtoupper(substr($v->name, 0, 1)) }}
                                     </div>
-                                    <span class="fw-semibold text-dark">{{ $v->name }}</span>
+                                    <span class="fw-semibold text-dark">
+                                        {{ $v->name }}
+                                        @if($v->is_both)
+                                            <span class="badge bg-primary text-white ms-1" style="font-size: 0.65rem; border-radius: 50px;" title="Both Vendor & Customer">Both (V+C)</span>
+                                        @endif
+                                    </span>
                                 </div>
                             </td>
                             <td>
@@ -348,6 +353,8 @@
                             <input type="hidden" class="v-phone" value="{{ $v->phone }}">
                             <input type="hidden" class="v-balance" value="{{ $v->opening_balance }}">
                             <input type="hidden" class="v-address" value="{{ $v->address }}">
+                            <input type="hidden" class="v-is-both" value="{{ $v->is_both ? 1 : 0 }}">
+                            <input type="hidden" class="v-linked-customer-id" value="{{ $v->linked_customer_id ?? '' }}">
                         </tr>
                     @endforeach
                 </tbody>
@@ -363,7 +370,12 @@
                             <div class="vendor-avatar">
                                 {{ strtoupper(substr($v->name, 0, 1)) }}
                             </div>
-                            <div class="vendor-mcard-title">{{ $v->name }}</div>
+                            <div class="vendor-mcard-title">
+                                {{ $v->name }}
+                                @if($v->is_both)
+                                    <span class="badge bg-primary text-white ms-1" style="font-size: 0.65rem; border-radius: 50px;">Both (V+C)</span>
+                                @endif
+                            </div>
                         </div>
                         <span class="badge bg-light text-dark border">#{{ $key + 1 }}</span>
                     </div>
@@ -396,6 +408,8 @@
                     <input type="hidden" class="v-phone" value="{{ $v->phone }}">
                     <input type="hidden" class="v-balance" value="{{ $v->opening_balance }}">
                     <input type="hidden" class="v-address" value="{{ $v->address }}">
+                    <input type="hidden" class="v-is-both" value="{{ $v->is_both ? 1 : 0 }}">
+                    <input type="hidden" class="v-linked-customer-id" value="{{ $v->linked_customer_id ?? '' }}">
                 </div>
             @endforeach
         </div>
@@ -433,10 +447,17 @@
                         </div>
                     </div>
 
-                    <div class="mb-2">
+                    <div class="mb-3">
                         <label for="vaddress" class="form-label fw-semibold text-dark small">Full Address</label>
                         <textarea class="form-control px-3 py-2" name="address" id="vaddress" placeholder="Enter address details..." style="border-radius: 10px; border: 1.5px solid #cbd5e1; height: 90px;"></textarea>
                     </div>
+
+                    @include('admin_panel.partials.dual_party_toggle', [
+                        'mode' => 'vendor',
+                        'isChecked' => false,
+                        'availablePartners' => $availableCustomers ?? collect(),
+                        'uid' => 'vendorModal',
+                    ])
                 </div>
 
                 <div class="modal-footer bg-light px-4 py-3 border-top">
@@ -476,6 +497,10 @@
         $('#btnAddVendor').click(function() {
             $('#vendorForm')[0].reset();
             $('#vendor_id').val('');
+            $('#dp_is_both_vendorModal').prop('checked', false);
+            document.getElementById('dp_is_both_vendorModal').dispatchEvent(new Event('change', { bubbles: true }));
+            $('#dp_link_select_vendorModal').val('');
+            $('#dp_link_select_vendorModal option.dp-temp-option').remove();
             $('#modalTitle').html('<i class="fas fa-truck text-primary me-2"></i>New Vendor');
             $('#opening_balance').prop('readonly', false);
             $('#vendorModal').modal('show');
@@ -490,12 +515,24 @@
             const phone = $container.find('.v-phone').val();
             const balance = $container.find('.v-balance').val();
             const address = $container.find('.v-address').val();
+            const isBoth = $container.find('.v-is-both').val() === '1';
+            const linkedCustId = $container.find('.v-linked-customer-id').val();
 
             $('#vendor_id').val(id);
             $('#vname').val(name);
             $('#vphone').val(phone);
             $('#opening_balance').val(balance).prop('readonly', true);
             $('#vaddress').val(address);
+
+            $('#dp_link_select_vendorModal option.dp-temp-option').remove();
+            if (linkedCustId && $('#dp_link_select_vendorModal option[value="' + linkedCustId + '"]').length === 0) {
+                $('#dp_link_select_vendorModal').append(
+                    $('<option>', { value: linkedCustId, text: name + ' (Currently Linked)', class: 'dp-temp-option' })
+                );
+            }
+            $('#dp_is_both_vendorModal').prop('checked', isBoth);
+            document.getElementById('dp_is_both_vendorModal').dispatchEvent(new Event('change', { bubbles: true }));
+            $('#dp_link_select_vendorModal').val(linkedCustId || '');
 
             $('#modalTitle').html('<i class="fas fa-edit text-primary me-2"></i>Edit Vendor');
             $('#vendorModal').modal('show');

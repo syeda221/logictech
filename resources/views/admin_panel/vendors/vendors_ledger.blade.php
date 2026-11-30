@@ -307,7 +307,12 @@
                                     <div class="vendor-avatar">
                                         {{ strtoupper(substr($ledger->vendor->name ?? 'V', 0, 1)) }}
                                     </div>
-                                    <span class="fw-semibold text-dark">{{ $ledger->vendor->name ?? 'Unknown' }}</span>
+                                    <span class="fw-semibold text-dark">
+                                        {{ $ledger->vendor->name ?? 'Unknown' }}
+                                        @if(!empty($ledger->vendor?->is_both))
+                                            <span class="badge bg-primary text-white ms-1" style="font-size: 0.65rem; border-radius: 50px;">Both (V+C)</span>
+                                        @endif
+                                    </span>
                                 </div>
                             </td>
                             <td class="text-muted small">{{ Str::limit($ledger->vendor->address ?? '', 30) ?: '—' }}</td>
@@ -329,10 +334,15 @@
                                 </div>
                             </td>
 
-                            <td class="text-end pe-4">
+                            <td class="text-end pe-4 text-nowrap">
                                 <a href="{{ route('vendor.ledger', $ledger->vendor_id) }}" class="btn btn-sm btn-outline-primary px-3 fw-bold" title="View Detailed Ledger" style="border-radius: 8px;">
                                     <i class="fas fa-file-alt me-1"></i> Details
                                 </a>
+                                @if(!empty($ledger->vendor?->is_both) && !empty($ledger->vendor?->linked_customer_id))
+                                    <a href="{{ route('vendor.ledger', ['vendor' => $ledger->vendor_id, 'combine' => 1]) }}" class="btn btn-sm btn-primary px-2 fw-bold ms-1" title="Combined Vendor + Customer Ledger" style="border-radius: 8px;">
+                                        <i class="fas fa-layer-group me-1"></i> Combine
+                                    </a>
+                                @endif
                             </td>
                         </tr>
                     @empty
@@ -357,7 +367,12 @@
                             <div class="vendor-avatar">
                                 {{ strtoupper(substr($ledger->vendor->name ?? 'V', 0, 1)) }}
                             </div>
-                            <div class="vledger-mcard-title">{{ $ledger->vendor->name ?? 'Unknown' }}</div>
+                            <div class="vledger-mcard-title">
+                                {{ $ledger->vendor->name ?? 'Unknown' }}
+                                @if(!empty($ledger->vendor?->is_both))
+                                    <span class="badge bg-primary text-white ms-1" style="font-size: 0.62rem; border-radius: 50px;">Both</span>
+                                @endif
+                            </div>
                         </div>
                         <span class="vledger-id-badge">#{{ $ledger->vendor_id }}</span>
                     </div>
@@ -378,6 +393,11 @@
                     <a href="{{ route('vendor.ledger', $ledger->vendor_id) }}" class="btn-details-mob">
                         <i class="fas fa-file-alt"></i> View Detailed Ledger
                     </a>
+                    @if(!empty($ledger->vendor?->is_both) && !empty($ledger->vendor?->linked_customer_id))
+                        <a href="{{ route('vendor.ledger', ['vendor' => $ledger->vendor_id, 'combine' => 1]) }}" class="btn-details-mob mt-2" style="background: #4f46e5; color: #ffffff !important; border-color: #4f46e5;">
+                            <i class="fas fa-layer-group"></i> View Combined Ledger (V+C)
+                        </a>
+                    @endif
                 </div>
             @empty
                 <div class="text-center py-4 text-muted">No vendor ledger records found.</div>

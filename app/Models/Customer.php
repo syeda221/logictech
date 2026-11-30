@@ -13,13 +13,27 @@ class Customer extends Model
         'customer_id', 'customer_name', 'customer_name_ur', 'cnic', 'ntn', 'strn', 'filer_type', 'zone',
         'contact_person', 'mobile', 'email_address', 'contact_person_2', 'mobile_2',
         'email_address_2', 'opening_balance', 'balance_range', 'address', 'status',
-        'customer_type', 'previous_balance', 'sales_officer_id',
+        'customer_type', 'is_both', 'linked_vendor_id', 'previous_balance', 'sales_officer_id',
         'payment_reminder_date', 'reminder_snoozed_at', 'reminder_day', 'source'
+    ];
+
+    protected $casts = [
+        'is_both' => 'boolean',
     ];
 
     public function salesOfficer()
     {
         return $this->belongsTo(SalesOfficer::class, 'sales_officer_id');
+    }
+
+    public function linkedVendor()
+    {
+        return $this->belongsTo(Vendor::class, 'linked_vendor_id');
+    }
+
+    public function isDualParty(): bool
+    {
+        return (bool) $this->is_both && !empty($this->linked_vendor_id);
     }
 
     /**
