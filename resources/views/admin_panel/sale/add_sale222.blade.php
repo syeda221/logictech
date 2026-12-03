@@ -1702,6 +1702,13 @@
                                 <label class="form-label fw-bold">Address</label>
                                 <input type="text" class="form-control" name="address" placeholder="Address">
                             </div>
+                            <div class="col-12">
+                                @include('admin_panel.partials.dual_party_toggle', [
+                                    'mode' => 'customer',
+                                    'compact' => true,
+                                    'uid' => 'saleAddCust',
+                                ])
+                            </div>
                         </div>
                     </form>
                 </div>

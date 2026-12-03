@@ -863,10 +863,15 @@
                             <input type="number" step="0.01" class="form-control" name="opening_balance" value="0" placeholder="0.00">
                         </div>
                     </div>
-                    <div class="mb-2">
+                    <div class="mb-3">
                         <label class="form-label fw-bold small text-muted">Address</label>
                         <textarea class="form-control" name="address" rows="2" placeholder="Optional"></textarea>
                     </div>
+                    @include('admin_panel.partials.dual_party_toggle', [
+                        'mode' => 'vendor',
+                        'compact' => true,
+                        'uid' => 'purIndexVendor',
+                    ])
                 </div>
                 <div class="modal-footer border-top-0 pt-0">
                     <button type="button" class="btn btn-light" data-dismiss="modal" data-bs-dismiss="modal">Cancel</button>

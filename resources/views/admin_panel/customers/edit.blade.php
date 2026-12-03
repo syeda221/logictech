@@ -259,6 +259,18 @@
                             </select>
                         </div>
 
+                        <div style="grid-column: span 12;">
+                            @include('admin_panel.partials.dual_party_toggle', [
+                                'mode' => 'customer',
+                                'isChecked' => (bool) old('is_both', $customer->is_both),
+                                'linkedId' => old('linked_vendor_id', $customer->linked_vendor_id),
+                                'linkedName' => $customer->linkedVendor->name ?? null,
+                                'availablePartners' => $availableVendors ?? collect(),
+                                'hasPartnerTransactions' => $hasVendorTransactions ?? false,
+                                'uid' => 'custEdit',
+                            ])
+                        </div>
+
                         {{-- ============ COMMENTED OUT FIELDS ============ --}}
                         {{-- Urdu Name --}}
                         {{-- <div class="input-group-modern" style="grid-column: span 2;">

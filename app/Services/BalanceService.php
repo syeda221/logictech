@@ -277,6 +277,148 @@ class BalanceService
     }
 
     /**
+     * Get combined Customer (Receivable) + Vendor (Payable) ledger for a dual-role party.
+     *
+     * Unified balance convention (Debit - Credit):
+     *   Positive (+) = Dr (Receivable: party owes us)
+     *   Negative (-) = Cr (Payable: we owe party)
+     */
+    public function getCombinedLedger(int $customerId, int $vendorId, string $startDate, string $endDate): array
+    {
+        $custLedger = $this->getCustomerLedger($customerId, $startDate, $endDate);
+        $vendLedger = $this->getVendorLedger($vendorId, $startDate, $endDate);
+
+        $customer = $custLedger['customer'];
+        $vendor = $vendLedger['vendor'];
+
+        $customerOpening = (float) ($custLedger['opening_balance'] ?? 0); // Dr - Cr
+        $vendorOpening = (float) ($vendLedger['opening_balance'] ?? 0);   // Cr - Dr
+        $combinedOpening = $customerOpening - $vendorOpening;
+
+        $customerClosing = (float) ($custLedger['closing_balance'] ?? $customerOpening);
+        $vendorClosing = (float) ($vendLedger['closing_balance'] ?? $vendorOpening);
+
+        $mappedCustomer = collect($custLedger['transactions'] ?? [])->values()->map(function ($t, $idx) {
+            $desc = (string) ($t['description'] ?? '');
+            $debit = (float) ($t['debit'] ?? 0);
+            $credit = (float) ($t['credit'] ?? 0);
+            $sortDate = \Carbon\Carbon::parse($t['date'])->format('Y-m-d');
+            $entryType = $this->classifyCombinedEntry('Customer', $desc, $debit, $credit, $t['source_type'] ?? null);
+
+            return [
+                'id'           => $t['id'] ?? null,
+                'date'         => $t['date'],
+                'sort_date'    => $sortDate,
+                'sort_priority'=> stripos($desc, 'Opening Balance') === 0 ? 0 : 1,
+                'seq'          => $idx,
+                'party_role'   => 'Customer',
+                'entry_type'   => $entryType,
+                'description'  => stripos($desc, 'Opening Balance') === 0 ? 'Opening Balance (Customer Dr)' : $desc,
+                'debit'        => $debit,
+                'credit'       => $credit,
+                'source_type'  => $t['source_type'] ?? null,
+                'source_id'    => $t['source_id'] ?? null,
+            ];
+        });
+
+        $mappedVendor = collect($vendLedger['transactions'] ?? [])->values()->map(function ($t, $idx) {
+            $desc = (string) ($t['description'] ?? '');
+            $debit = (float) ($t['debit'] ?? 0);
+            $credit = (float) ($t['credit'] ?? 0);
+            $sortDate = \Carbon\Carbon::parse($t['date'])->format('Y-m-d');
+            $entryType = $this->classifyCombinedEntry('Vendor', $desc, $debit, $credit, $t['source_type'] ?? null);
+
+            return [
+                'id'           => $t['id'] ?? null,
+                'date'         => $t['date'],
+                'sort_date'    => $sortDate,
+                'sort_priority'=> stripos($desc, 'Opening Balance') === 0 ? 0 : 2,
+                'seq'          => $idx,
+                'party_role'   => 'Vendor',
+                'entry_type'   => $entryType,
+                'description'  => stripos($desc, 'Opening Balance') === 0 ? 'Opening Balance (Vendor Cr)' : $desc,
+                'debit'        => $debit,
+                'credit'       => $credit,
+                'source_type'  => $t['source_type'] ?? null,
+                'source_id'    => $t['source_id'] ?? null,
+            ];
+        });
+
+        $merged = $mappedCustomer
+            ->merge($mappedVendor)
+            ->sort(function ($a, $b) {
+                $cmp = strcmp($a['sort_date'], $b['sort_date']);
+                if ($cmp !== 0) {
+                    return $cmp;
+                }
+                if ($a['sort_priority'] !== $b['sort_priority']) {
+                    return $a['sort_priority'] <=> $b['sort_priority'];
+                }
+                return $a['seq'] <=> $b['seq'];
+            })
+            ->values();
+
+        $runningBalance = $combinedOpening;
+        $totalDebit = 0.0;
+        $totalCredit = 0.0;
+
+        $transactions = $merged->map(function ($row) use (&$runningBalance, &$totalDebit, &$totalCredit) {
+            $totalDebit += $row['debit'];
+            $totalCredit += $row['credit'];
+            $runningBalance += ($row['debit'] - $row['credit']);
+
+            return array_merge($row, ['balance' => $runningBalance]);
+        });
+
+        return [
+            'is_combined'      => true,
+            'customer'         => $customer,
+            'vendor'           => $vendor,
+            'opening_balance'  => $combinedOpening,
+            'closing_balance'  => $runningBalance,
+            'customer_opening' => $customerOpening,
+            'vendor_opening'   => $vendorOpening,
+            'customer_closing' => $customerClosing,
+            'vendor_closing'   => $vendorClosing,
+            'total_debit'      => $totalDebit,
+            'total_credit'     => $totalCredit,
+            'transactions'     => $transactions,
+        ];
+    }
+
+    /**
+     * Classify a combined ledger entry for UI badges.
+     */
+    private function classifyCombinedEntry(string $role, string $description, float $debit, float $credit, ?string $sourceType): string
+    {
+        if (stripos($description, 'Opening Balance') === 0) {
+            return 'Opening';
+        }
+
+        if ($role === 'Customer') {
+            if (stripos($description, 'Sale Return') !== false || stripos($description, 'Credit Note') !== false || $sourceType === \App\Models\SaleReturn::class) {
+                return 'Sale Return';
+            }
+            if ($debit > 0) {
+                return 'Sale';
+            }
+            return 'Receipt';
+        }
+
+        if ($sourceType === 'Purchase' || stripos($description, 'Purchase Invoice') !== false || stripos($description, 'Manual Purchase') !== false) {
+            return 'Purchase';
+        }
+        if ($sourceType === 'PurchaseReturn' || stripos($description, 'Purchase Return') !== false) {
+            return 'Purchase Return';
+        }
+        if ($debit > 0) {
+            return 'Payment';
+        }
+
+        return 'Vendor Adj.';
+    }
+
+    /**
      * Create a Receipt Voucher using VoucherMaster + JournalEntry
      */
     public function createReceiptVoucher(

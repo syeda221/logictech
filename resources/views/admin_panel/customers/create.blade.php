@@ -300,6 +300,16 @@
                             </select>
                         </div>
 
+                        <div style="grid-column: span 12;">
+                            @include('admin_panel.partials.dual_party_toggle', [
+                                'mode' => 'customer',
+                                'isChecked' => (bool) old('is_both', false),
+                                'linkedId' => old('linked_vendor_id'),
+                                'availablePartners' => $availableVendors ?? collect(),
+                                'uid' => 'custCreate',
+                            ])
+                        </div>
+
                         {{-- ============ COMMENTED OUT FIELDS ============ --}}
                         {{-- Sales Officer --}}
                         {{-- <div class="input-group-modern" style="grid-column: span 3;">

@@ -854,10 +854,15 @@
                         <label>Mobile Number <span class="text-danger">*</span></label>
                         <input type="text" name="mobile" class="form-control" required>
                     </div>
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-3">
                         <label>Address</label>
                         <textarea name="address" class="form-control" rows="2"></textarea>
                     </div>
+                    @include('admin_panel.partials.dual_party_toggle', [
+                        'mode' => 'customer',
+                        'compact' => true,
+                        'uid' => 'posCustModal',
+                    ])
                 </div>
                 <div class="modal-footer py-2">
                     <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Cancel</button>
