@@ -438,9 +438,15 @@
                         @if($sale->items->count() > 1)
                             <span class="param-badge">Qty: {{ $itemQty == (int)$itemQty ? (int)$itemQty : $itemQty }}</span>
                         @endif
+                        @if(!$isDelivered && !empty($item->technical_specs))
+                            <div style="margin-top: 6px; padding-top: 5px; border-top: 1px dashed #cbd5e1;">
+                                <span class="spec-label" style="color: #1d4ed8; font-size: 8.5px; margin-bottom: 2px;">Order Specifications:</span>
+                                <div style="font-size: 9.5px; color: #334155; line-height: 1.45; background-color: #f8fafc; padding: 4px 6px; border-left: 2px solid #2563eb;">{!! nl2br(e($item->technical_specs)) !!}</div>
+                            </div>
+                        @endif
                     </td>
                     <td>
-                        @if(!empty($item->technical_specs))
+                        @if($isDelivered && !empty($item->technical_specs))
                             <span class="spec-label" style="color: #1d4ed8;">Technical Parameters:</span>
                             <div class="spec-box">{!! nl2br(e($item->technical_specs)) !!}</div>
                         @elseif(!$isDelivered)
