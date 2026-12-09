@@ -1467,7 +1467,10 @@
                                         <i class="fas fa-undo me-1"></i>Default
                                     </button>
                                 </div>
-                                <textarea class="form-control" name="terms_and_conditions" id="termsAndConditions" rows="6" style="font-size: 0.78rem; min-height: 125px; max-height: 500px; border-radius: 8px !important; padding: 8px 12px !important; resize: vertical; overflow: auto;" placeholder="Enter Terms & Conditions manually as per client order, payment terms, warranty, etc.">{{ $resolvedInvoiceTerms }}</textarea>
+                                <textarea class="form-control" name="terms_and_conditions" id="termsAndConditions" rows="6" style="font-size: 0.78rem; min-height: 125px; max-height: 500px; border-radius: 8px 8px 0 0 !important; padding: 8px 12px !important; resize: vertical; overflow: auto;" placeholder="Enter Terms & Conditions manually as per client order, payment terms, warranty, etc.">{{ $resolvedInvoiceTerms }}</textarea>
+                                <div id="termsResizeHandle" title="Drag up/down to resize" style="height: 10px; background: #f1f5f9; border: 1px solid #ced4da; border-top: none; border-radius: 0 0 8px 8px; cursor: ns-resize; display: flex; align-items: center; justify-content: center; user-select: none;">
+                                    <span style="width: 32px; height: 3px; border-radius: 2px; background: #94a3b8; display: block;"></span>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -2221,6 +2224,30 @@
                 e.preventDefault();
                 $('#termsAndConditions').val(@json($resolvedInvoiceTerms));
             });
+
+            // Custom Drag-Resize Handle for Terms & Conditions
+            (function() {
+                const $ta = $('#termsAndConditions');
+                const $handle = $('#termsResizeHandle');
+                if (!$ta.length || !$handle.length) return;
+                let dragging = false, startY = 0, startH = 0;
+                $handle.on('mousedown', function(e) {
+                    e.preventDefault();
+                    dragging = true;
+                    startY = e.clientY;
+                    startH = $ta.outerHeight();
+                    $('body').css('cursor', 'ns-resize');
+                });
+                $(document).on('mousemove.termsResize', function(e) {
+                    if (!dragging) return;
+                    const nextH = Math.max(75, Math.min(500, startH + (e.clientY - startY)));
+                    $ta.css('height', nextH + 'px');
+                }).on('mouseup.termsResize', function() {
+                    if (!dragging) return;
+                    dragging = false;
+                    $('body').css('cursor', '');
+                });
+            })();
 
             // Quick Add Account (Chart of Accounts) AJAX Submit
             $('#btnSaveQuickAccount').on('click', function(e) {
