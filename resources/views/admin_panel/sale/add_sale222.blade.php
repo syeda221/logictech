@@ -1458,7 +1458,7 @@
                                 $defaultInvoiceTerms = "• Order Confirmation: An order is confirmed only after the 50% advance payment is received.\n• Payment Terms: 50% advance upon ordering, and the remaining 50% must be paid before product dispatch/delivery.\n• Delivery Timeline: Delivery takes 20 to 25 working days from the date of order confirmation (receipt of the 50% advance).\n• Dispatch & Risk: Goods will be dispatched only after clearing the remaining 50% balance. Risk transfers to the buyer upon delivery.\n• Taxes & Shipping: All prices are exclusive of applicable taxes (such as GST/sales tax) and delivery charges, which will be billed separately if applicable.";
                                 $resolvedInvoiceTerms = \App\Models\Setting::get('invoice_terms', $defaultInvoiceTerms);
                             @endphp
-                            <div class="card-panel p-2.5 bg-white mt-2" style="border-radius:10px; overflow: visible;">
+                            <div class="card-panel p-2.5 bg-white mt-2 mb-3" style="border-radius:10px; overflow: visible;">
                                 <div class="d-flex justify-content-between align-items-center mb-1">
                                     <label class="form-label mb-0 fw-bold text-dark" style="font-size: 0.78rem;">
                                         <i class="fas fa-file-contract text-primary me-1"></i>Terms &amp; Conditions (Manual as per Client Order / Payments)
@@ -1467,7 +1467,7 @@
                                         <i class="fas fa-undo me-1"></i>Default
                                     </button>
                                 </div>
-                                <textarea class="form-control" name="terms_and_conditions" id="termsAndConditions" rows="3" style="font-size: 0.78rem; min-height: 75px; border-radius: 8px !important; padding: 8px 12px !important; resize: vertical !important; overflow: auto !important;" placeholder="Enter Terms & Conditions manually as per client order, payment terms, warranty, etc.">{{ $resolvedInvoiceTerms }}</textarea>
+                                <textarea class="form-control" name="terms_and_conditions" id="termsAndConditions" rows="3" style="font-size: 0.78rem; height: auto !important; min-height: 75px; max-height: none !important; border-radius: 8px !important; padding: 8px 12px !important; resize: vertical !important; overflow: auto !important;" placeholder="Enter Terms & Conditions manually as per client order, payment terms, warranty, etc.">{{ $resolvedInvoiceTerms }}</textarea>
                             </div>
                         </div>
                     </div>
