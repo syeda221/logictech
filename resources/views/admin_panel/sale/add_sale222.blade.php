@@ -1467,7 +1467,7 @@
                                         <i class="fas fa-undo me-1"></i>Default
                                     </button>
                                 </div>
-                                <textarea class="form-control" name="terms_and_conditions" id="termsAndConditions" rows="3" style="font-size: 0.78rem; height: auto !important; min-height: 75px; max-height: none !important; border-radius: 8px !important; padding: 8px 12px !important; resize: vertical !important; overflow: auto !important;" placeholder="Enter Terms & Conditions manually as per client order, payment terms, warranty, etc.">{{ $resolvedInvoiceTerms }}</textarea>
+                                <textarea class="form-control" name="terms_and_conditions" id="termsAndConditions" rows="6" style="font-size: 0.78rem; min-height: 125px; max-height: 500px; border-radius: 8px !important; padding: 8px 12px !important; resize: vertical; overflow: auto;" placeholder="Enter Terms & Conditions manually as per client order, payment terms, warranty, etc.">{{ $resolvedInvoiceTerms }}</textarea>
                             </div>
                         </div>
                     </div>
