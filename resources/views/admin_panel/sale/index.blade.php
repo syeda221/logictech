@@ -1208,16 +1208,18 @@
                     return;
                 }
                 var $cSelect = $('#filter_customer_id');
-                if (!$cSelect.length) return;
+                if (!$cSelect.length || $cSelect.hasClass('select2-hidden-accessible')) return;
 
                 $cSelect.select2({
                     placeholder: 'All Customers',
                     allowClear: true,
                     width: '100%',
+                    minimumInputLength: 0,
+                    dropdownParent: $('body'),
                     ajax: {
                         url: '{{ route("salecustomers.index") }}',
                         dataType: 'json',
-                        delay: 250,
+                        delay: 200,
                         data: function(params) {
                             return {
                                 type: 'all',
@@ -1225,11 +1227,12 @@
                             };
                         },
                         processResults: function(data) {
+                            var list = Array.isArray(data) ? data : (data.results || []);
                             return {
                                 results: [
                                     { id: '', text: 'All Customers' }
-                                ].concat(data.map(function(c) {
-                                    var label = c.customer_name;
+                                ].concat(list.map(function(c) {
+                                    var label = c.customer_name || c.text || '';
                                     if (c.customer_id) {
                                         label = c.customer_id + ' — ' + label;
                                     }
@@ -1252,6 +1255,7 @@
                 });
             }
             initCustomerSelect2();
+            $(window).on('load', initCustomerSelect2);
 
             let submenuHoverTimer = null;
 
