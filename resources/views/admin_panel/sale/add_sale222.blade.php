@@ -1471,6 +1471,31 @@
                                 <div id="termsResizeHandle" title="Drag up/down to resize" style="height: 10px; background: #f1f5f9; border: 1px solid #ced4da; border-top: none; border-radius: 0 0 8px 8px; cursor: ns-resize; display: flex; align-items: center; justify-content: center; user-select: none;">
                                     <span style="width: 32px; height: 3px; border-radius: 2px; background: #94a3b8; display: block;"></span>
                                 </div>
+                                <script>
+                                (function () {
+                                    var ta = document.getElementById('termsAndConditions');
+                                    var handle = document.getElementById('termsResizeHandle');
+                                    if (!ta || !handle) return;
+                                    var dragging = false, startY = 0, startH = 0;
+                                    handle.addEventListener('mousedown', function (e) {
+                                        e.preventDefault();
+                                        dragging = true;
+                                        startY = e.clientY;
+                                        startH = ta.getBoundingClientRect().height;
+                                        document.body.style.cursor = 'ns-resize';
+                                    });
+                                    document.addEventListener('mousemove', function (e) {
+                                        if (!dragging) return;
+                                        var nextH = Math.max(75, Math.min(500, startH + (e.clientY - startY)));
+                                        ta.style.setProperty('height', nextH + 'px', 'important');
+                                    });
+                                    document.addEventListener('mouseup', function () {
+                                        if (!dragging) return;
+                                        dragging = false;
+                                        document.body.style.cursor = '';
+                                    });
+                                })();
+                                </script>
                             </div>
                         </div>
                     </div>
@@ -2224,30 +2249,6 @@
                 e.preventDefault();
                 $('#termsAndConditions').val(@json($resolvedInvoiceTerms));
             });
-
-            // Custom Drag-Resize Handle for Terms & Conditions
-            (function() {
-                const $ta = $('#termsAndConditions');
-                const $handle = $('#termsResizeHandle');
-                if (!$ta.length || !$handle.length) return;
-                let dragging = false, startY = 0, startH = 0;
-                $handle.on('mousedown', function(e) {
-                    e.preventDefault();
-                    dragging = true;
-                    startY = e.clientY;
-                    startH = $ta.outerHeight();
-                    $('body').css('cursor', 'ns-resize');
-                });
-                $(document).on('mousemove.termsResize', function(e) {
-                    if (!dragging) return;
-                    const nextH = Math.max(75, Math.min(500, startH + (e.clientY - startY)));
-                    $ta.css('height', nextH + 'px');
-                }).on('mouseup.termsResize', function() {
-                    if (!dragging) return;
-                    dragging = false;
-                    $('body').css('cursor', '');
-                });
-            })();
 
             // Quick Add Account (Chart of Accounts) AJAX Submit
             $('#btnSaveQuickAccount').on('click', function(e) {
