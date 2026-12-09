@@ -850,13 +850,20 @@
                         const bid = res.booking_id || existing;
                         $('#booking_id').val(bid);
                         const docUrl = res.technical_doc_url || ('{{ url("sales") }}/' + bid + '/technical-doc');
+                        const invoiceUrl = res.invoice_url || res.receipt_url || ('{{ url("sales") }}/' + bid + '/receipt?from=pos');
+                        const actionButtonsHtml = `
+                            <div class="d-flex flex-wrap justify-content-center gap-2">
+                                <a href="${invoiceUrl}" target="_blank" class="btn btn-success btn-sm px-3 py-2 fw-bold shadow-sm d-inline-flex align-items-center gap-1.5" style="border-radius: 6px;">
+                                    <i class="fas fa-print"></i> View / Print Invoice
+                                </a>
+                                <a href="${docUrl}" target="_blank" class="btn btn-primary btn-sm px-3 py-2 fw-bold shadow-sm d-inline-flex align-items-center gap-1.5" style="border-radius: 6px;">
+                                    <i class="fas fa-file-contract"></i> View / Print Technical Sheet
+                                </a>
+                            </div>`;
                         if (redirectAfter) {
                             Swal.fire({
                                 title: 'Order Saved Successfully!',
-                                html: `<p class="mb-3 text-muted" style="font-size: 0.95rem;">Sale booking saved successfully. Print the Technical Sheet now to record specs and serial numbers manually during assembly.</p>
-                                       <a href="${docUrl}" target="_blank" class="btn btn-primary btn-sm px-3 py-2 fw-bold shadow-sm d-inline-flex align-items-center gap-1.5" style="border-radius: 6px;">
-                                           <i class="fas fa-file-contract"></i> View / Print Technical Sheet
-                                       </a>`,
+                                html: `<p class="mb-3 text-muted" style="font-size: 0.95rem;">Sale booking saved successfully. Print the Technical Sheet now to record specs and serial numbers manually during assembly.</p>${actionButtonsHtml}`,
                                 icon: 'success',
                                 showConfirmButton: true,
                                 confirmButtonColor: '#2563eb',
@@ -867,10 +874,7 @@
                         } else {
                             Swal.fire({
                                 title: 'Saved',
-                                html: `<p class="mb-3 text-muted" style="font-size: 0.95rem;">Sale saved successfully.</p>
-                                       <a href="${docUrl}" target="_blank" class="btn btn-primary btn-sm px-3 py-2 fw-bold shadow-sm d-inline-flex align-items-center gap-1.5" style="border-radius: 6px;">
-                                           <i class="fas fa-file-contract"></i> View / Print Technical Sheet
-                                       </a>`,
+                                html: `<p class="mb-3 text-muted" style="font-size: 0.95rem;">Sale saved successfully.</p>${actionButtonsHtml}`,
                                 icon: 'success',
                                 confirmButtonColor: '#2563eb'
                             });
