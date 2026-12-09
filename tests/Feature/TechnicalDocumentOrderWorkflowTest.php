@@ -298,10 +298,11 @@ class TechnicalDocumentOrderWorkflowTest extends TestCase
             'total' => 1000,
         ]);
 
-        // Technical doc still keeps Delivery Date blank while pending
+        // Technical doc shows Est. Delivery Date while keeping actual Delivery Date blank while pending
         $docResp = $this->actingAs($user)->get(route('sales.technical_doc', $legacyPending->id));
         $docResp->assertStatus(200);
-        $docResp->assertDontSee('30-Dec-2026');
+        $docResp->assertSee('Est. Delivery Date:');
+        $docResp->assertSee('30-Dec-2026');
         $docResp->assertSee('class="manual-write-line"', false);
 
         // getDeliveryDetails defaults delivery_date to today when not yet delivered
@@ -361,6 +362,7 @@ class TechnicalDocumentOrderWorkflowTest extends TestCase
         $docResp = $this->actingAs($user)->get(route('sales.technical_doc', $sale->id));
         $docResp->assertStatus(200);
         $docResp->assertSee('Walk-in Test Client');
+        $docResp->assertSee($product->item_name);
         $docResp->assertSee('Custom Induction Heater 60KW');
         $docResp->assertSee('Input: 440V 3-Phase');
         $docResp->assertSee('Custom Copper Coil');

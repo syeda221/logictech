@@ -422,6 +422,10 @@
                         <span class="info-val">{{ $sale->created_at ? $sale->created_at->format('d-M-Y') : '-' }}</span>
                     </div>
                     <div class="info-row">
+                        <span class="info-lbl">Est. Delivery Date:</span>
+                        <span class="info-val">{{ $sale->estimated_delivery_date ? \Carbon\Carbon::parse($sale->estimated_delivery_date)->format('d-M-Y') : '-' }}</span>
+                    </div>
+                    <div class="info-row">
                         <span class="info-lbl">Delivery Date:</span>
                         @if($isDelivered)
                             <span class="info-val text-success">{{ $sale->delivery_date ? \Carbon\Carbon::parse($sale->delivery_date)->format('d-M-Y') : '-' }}</span>
@@ -474,7 +478,10 @@
             <tbody>
                 @foreach($sale->items as $idx => $item)
                     @php
-                        $techTitle = $item->technical_name ?: ($item->product_name ?: ($item->product->item_name ?? 'Equipment Item'));
+                        $mainProductName = trim((string) ($item->product_name ?: ($item->product->item_name ?? '')));
+                        $techName = trim((string) ($item->technical_name ?? ''));
+                        $primaryTitle = $mainProductName !== '' ? $mainProductName : ($techName !== '' ? $techName : 'Equipment Item');
+                        $showSubTechName = ($mainProductName !== '' && $techName !== '' && strcasecmp($mainProductName, $techName) !== 0);
                         $itemQty = (float)($item->total_pieces ?: ($item->qty ?: 1));
                         $decodedColorSpecs = '';
                         if (!empty($item->color)) {
@@ -497,7 +504,12 @@
                     <tr>
                         <td style="text-align: center; font-weight: 700; color: #64748b;">{{ $idx + 1 }}</td>
                         <td>
-                            <div class="equipment-title">{{ $techTitle }}</div>
+                            <div class="equipment-title">{{ $primaryTitle }}</div>
+                            @if($showSubTechName)
+                                <div class="text-primary fw-semibold" style="font-size: 11.5px; margin-bottom: 5px;">
+                                    <i class="fas fa-microchip me-1"></i>{{ $techName }}
+                                </div>
+                            @endif
                             @if(!empty($item->product->brand->name))
                                 <span class="param-badge"><i class="fas fa-tag me-1"></i>{{ $item->product->brand->name }}</span>
                             @endif

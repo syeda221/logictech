@@ -355,6 +355,10 @@
                         <td class="kv-val">{{ $sale->created_at ? $sale->created_at->format('d-M-Y') : '-' }}</td>
                     </tr>
                     <tr>
+                        <td class="kv-lbl">Est. Delivery Date:</td>
+                        <td class="kv-val">{{ $sale->estimated_delivery_date ? \Carbon\Carbon::parse($sale->estimated_delivery_date)->format('d-M-Y') : '-' }}</td>
+                    </tr>
+                    <tr>
                         <td class="kv-lbl">Delivery Date:</td>
                         <td class="kv-val kv-val-success">
                             @if($isDelivered)
@@ -405,7 +409,10 @@
         <tbody>
             @foreach($sale->items as $idx => $item)
                 @php
-                    $techTitle = $item->technical_name ?: ($item->product_name ?: ($item->product->item_name ?? 'Equipment Item'));
+                    $mainProductName = trim((string) ($item->product_name ?: ($item->product->item_name ?? '')));
+                    $techName = trim((string) ($item->technical_name ?? ''));
+                    $primaryTitle = $mainProductName !== '' ? $mainProductName : ($techName !== '' ? $techName : 'Equipment Item');
+                    $showSubTechName = ($mainProductName !== '' && $techName !== '' && strcasecmp($mainProductName, $techName) !== 0);
                     $itemQty = (float)($item->total_pieces ?: ($item->qty ?: 1));
                     $decodedColorSpecs = '';
                     if (!empty($item->color)) {
@@ -428,7 +435,10 @@
                 <tr>
                     <td style="text-align: center; font-weight: bold; color: #64748b;">{{ $idx + 1 }}</td>
                     <td>
-                        <div class="equipment-title">{{ $techTitle }}</div>
+                        <div class="equipment-title">{{ $primaryTitle }}</div>
+                        @if($showSubTechName)
+                            <div style="font-size: 10px; font-weight: bold; color: #1d4ed8; margin-bottom: 4px;">{{ $techName }}</div>
+                        @endif
                         @if(!empty($item->product->brand->name))
                             <span class="param-badge">{{ $item->product->brand->name }}</span>
                         @endif
