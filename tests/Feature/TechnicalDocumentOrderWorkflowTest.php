@@ -364,7 +364,7 @@ class TechnicalDocumentOrderWorkflowTest extends TestCase
         $docResp->assertSee('Walk-in Test Client');
         $docResp->assertSee($product->item_name);
         $docResp->assertSee('Custom Induction Heater 60KW');
-        $docResp->assertSee('Input: 440V 3-Phase');
+        $docResp->assertDontSee('Input: 440V 3-Phase');
         $docResp->assertSee('Custom Copper Coil');
         $docResp->assertSee('LTZ-60KW');
         $docResp->assertSee('Qty: 2');

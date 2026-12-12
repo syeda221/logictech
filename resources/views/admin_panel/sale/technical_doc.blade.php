@@ -519,22 +519,14 @@
                             @if($sale->items->count() > 1)
                                 <span class="param-badge"><i class="fas fa-cubes me-1"></i>Qty: {{ $itemQty == (int)$itemQty ? (int)$itemQty : $itemQty }}</span>
                             @endif
-                            @if(!$isDelivered && !empty($item->technical_specs))
-                                <div class="mt-2 pt-1.5" style="border-top: 1px dashed #e2e8f0;">
-                                    <div class="text-primary fw-bold" style="font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.3px; margin-bottom: 3px;">
-                                        <i class="fas fa-list-ul me-1"></i> Order Specifications:
-                                    </div>
-                                    <div style="font-size: 11px; color: #334155; white-space: pre-line; line-height: 1.45; background: #f8fafc; padding: 5px 8px; border-radius: 4px; border-left: 2.5px solid #2563eb;">{{ $item->technical_specs }}</div>
-                                </div>
-                            @endif
                         </td>
                         <td>
-                            @if($isDelivered && !empty($item->technical_specs))
+                            @if($isDelivered && !empty($item->delivery_technical_specs))
                                 <div class="mb-1.5">
                                     <span class="text-primary fw-bold" style="font-size: 10.5px; text-transform: uppercase;">
                                         <i class="fas fa-sliders-h me-1"></i> Technical Parameters:
                                     </span>
-                                    <div class="spec-content-box mt-0.5">{{ $item->technical_specs }}</div>
+                                    <div class="spec-content-box mt-0.5">{{ $item->delivery_technical_specs }}</div>
                                 </div>
                             @elseif(!$isDelivered)
                                 <div class="mb-1.5">
@@ -568,7 +560,7 @@
                                 </div>
                             @endif
 
-                            @if($isDelivered && empty($item->technical_specs) && empty($item->technical_remarks))
+                            @if($isDelivered && empty($item->delivery_technical_specs) && empty($item->technical_remarks))
                                 @if(!empty($decodedColorSpecs))
                                     <div>
                                         <span class="text-muted small fw-semibold">Specs:</span>

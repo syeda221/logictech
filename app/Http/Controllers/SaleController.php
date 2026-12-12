@@ -2245,7 +2245,7 @@ class SaleController extends Controller
                 'pieces_per_m2' => $item->product->pieces_per_m2 ?? 0,
                 'size_mode' => $item->size_mode ?? $item->product->size_mode ?? 'std',
                 'technical_name' => $item->technical_name ?? '',
-                'technical_specs' => $item->technical_specs ?? '',
+                'technical_specs' => $item->delivery_technical_specs ?? '',
                 'technical_remarks' => $item->technical_remarks ?? '',
                 'tax_percent' => (float) ($item->tax_percent ?? 0),
                 'tax_amount' => (float) ($item->tax_amount ?? 0),
@@ -2546,7 +2546,7 @@ class SaleController extends Controller
                 'serial_no' => $item->serial_no ?? '',
                 'specs' => $specs,
                 'technical_name' => $item->technical_name ?: ($item->product_name ?: ($item->product->item_name ?? '')),
-                'technical_specs' => $item->technical_specs ?? '',
+                'technical_specs' => $item->delivery_technical_specs ?? '',
                 'technical_remarks' => $item->technical_remarks ?? '',
                 'qty' => $formattedQty,
             ];
@@ -2593,7 +2593,7 @@ class SaleController extends Controller
                         $saleItem->technical_name = trim($itemData['technical_name']);
                     }
                     if (isset($itemData['technical_specs'])) {
-                        $saleItem->technical_specs = trim($itemData['technical_specs']);
+                        $saleItem->delivery_technical_specs = trim($itemData['technical_specs']);
                     }
                     if (isset($itemData['technical_remarks'])) {
                         $saleItem->technical_remarks = trim($itemData['technical_remarks']);
