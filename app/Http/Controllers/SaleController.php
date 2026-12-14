@@ -1943,7 +1943,7 @@ class SaleController extends Controller
                     'ok' => true,
                     'booking_id' => $sale->id,
                     'msg' => 'Sale '.ucfirst($status).' Successfully',
-                    'invoice_url' => $receiptUrl,
+                    'invoice_url' => route('sales.invoice', $sale->id),
                     'receipt_url' => $receiptUrl,
                     'technical_doc_url' => route('sales.technical_doc', $sale->id),
                 ]);

@@ -850,7 +850,7 @@
                         const bid = res.booking_id || existing;
                         $('#booking_id').val(bid);
                         const docUrl = res.technical_doc_url || ('{{ url("sales") }}/' + bid + '/technical-doc');
-                        const invoiceUrl = res.invoice_url || res.receipt_url || ('{{ url("sales") }}/' + bid + '/receipt?from=pos');
+                        const invoiceUrl = res.invoice_url || ('{{ url("sales") }}/' + bid + '/invoice');
                         const actionButtonsHtml = `
                             <div class="d-flex flex-wrap justify-content-center gap-2">
                                 <a href="${invoiceUrl}" target="_blank" class="btn btn-success btn-sm px-3 py-2 fw-bold shadow-sm d-inline-flex align-items-center gap-1.5" style="border-radius: 6px;">
