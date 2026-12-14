@@ -881,17 +881,17 @@
                                                     <td class="col-disc">
                                                         <div class="discount-wrapper">
                                                             <input type="number"
+                                                                   step="any"
                                                                    class="form-control discount-value text-end"
                                                                    name="item_disc[]"
-                                                                   value="{{ $item->discount_percent ?? 0 }}"
+                                                                   value="{{ (float) ($item->discount_amount ?? 0) }}"
                                                                    placeholder="0"
                                                                    min="0"
-                                                                   max="100"
                                                                    title="Max 100% in % mode, or Total Amount in PKR mode">
-                                                            <input type="hidden" class="discount-type-hidden" name="discount_type[]" value="percent">
+                                                            <input type="hidden" class="discount-type-hidden" name="discount_type[]" value="pkr">
                                                             <button type="button"
                                                                    class="btn discount-toggle"
-                                                                   data-type="percent" tabindex="-1" title="Toggle % / PKR">%</button>
+                                                                   data-type="pkr" tabindex="-1" title="Toggle % / PKR">Rs</button>
                                                         </div>
                                                         <input type="hidden" class="discount-amount" value="{{ $item->discount_amount ?? 0 }}">
                                                     </td>
