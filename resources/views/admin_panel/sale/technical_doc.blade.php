@@ -417,6 +417,12 @@
                         <span class="info-lbl">Order / Doc No:</span>
                         <span class="info-val font-monospace text-dark">#{{ $sale->id }} ({{ $sale->invoice_no }})</span>
                     </div>
+                    @if(!empty($sale->reference))
+                    <div class="info-row">
+                        <span class="info-lbl">Subject:</span>
+                        <span class="info-val text-dark">{{ $sale->reference }}</span>
+                    </div>
+                    @endif
                     <div class="info-row">
                         <span class="info-lbl">Order Date:</span>
                         <span class="info-val">{{ $sale->created_at ? $sale->created_at->format('d-M-Y') : '-' }}</span>
@@ -518,6 +524,14 @@
                             @endif
                             @if($sale->items->count() > 1)
                                 <span class="param-badge"><i class="fas fa-cubes me-1"></i>Qty: {{ $itemQty == (int)$itemQty ? (int)$itemQty : $itemQty }}</span>
+                            @endif
+                            @if(!$isDelivered && !empty($item->technical_specs))
+                                <div class="mt-2 pt-1.5" style="border-top: 1px dashed #e2e8f0;">
+                                    <div class="text-primary fw-bold" style="font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.3px; margin-bottom: 3px;">
+                                        <i class="fas fa-list-ul me-1"></i> Technical Specifications &amp; Parameters:
+                                    </div>
+                                    <div style="font-size: 11px; color: #334155; white-space: pre-line; line-height: 1.45; background: #f8fafc; padding: 5px 8px; border-radius: 4px; border-left: 2.5px solid #2563eb;">{{ $item->technical_specs }}</div>
+                                </div>
                             @endif
                         </td>
                         <td>

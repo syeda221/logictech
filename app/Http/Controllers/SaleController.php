@@ -2245,7 +2245,7 @@ class SaleController extends Controller
                 'pieces_per_m2' => $item->product->pieces_per_m2 ?? 0,
                 'size_mode' => $item->size_mode ?? $item->product->size_mode ?? 'std',
                 'technical_name' => $item->technical_name ?? '',
-                'technical_specs' => $item->delivery_technical_specs ?? '',
+                'technical_specs' => $item->technical_specs ?? '',
                 'technical_remarks' => $item->technical_remarks ?? '',
                 'tax_percent' => (float) ($item->tax_percent ?? 0),
                 'tax_amount' => (float) ($item->tax_amount ?? 0),

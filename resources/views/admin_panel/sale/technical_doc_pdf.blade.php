@@ -350,6 +350,12 @@
                         <td class="kv-lbl">Order / Doc No:</td>
                         <td class="kv-val">#{{ $sale->id }} ({{ $sale->invoice_no }})</td>
                     </tr>
+                    @if(!empty($sale->reference))
+                    <tr>
+                        <td class="kv-lbl">Subject:</td>
+                        <td class="kv-val">{{ $sale->reference }}</td>
+                    </tr>
+                    @endif
                     <tr>
                         <td class="kv-lbl">Order Date:</td>
                         <td class="kv-val">{{ $sale->created_at ? $sale->created_at->format('d-M-Y') : '-' }}</td>
@@ -447,6 +453,12 @@
                         @endif
                         @if($sale->items->count() > 1)
                             <span class="param-badge">Qty: {{ $itemQty == (int)$itemQty ? (int)$itemQty : $itemQty }}</span>
+                        @endif
+                        @if(!$isDelivered && !empty($item->technical_specs))
+                            <div style="margin-top: 6px; padding-top: 5px; border-top: 1px dashed #cbd5e1;">
+                                <span class="spec-label" style="color: #1d4ed8; font-size: 8.5px; margin-bottom: 2px;">Technical Specifications &amp; Parameters:</span>
+                                <div style="font-size: 9.5px; color: #334155; line-height: 1.45; background-color: #f8fafc; padding: 4px 6px; border-left: 2px solid #2563eb;">{!! nl2br(e($item->technical_specs)) !!}</div>
+                            </div>
                         @endif
                     </td>
                     <td>
