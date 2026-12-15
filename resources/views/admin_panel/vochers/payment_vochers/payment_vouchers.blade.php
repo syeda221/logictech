@@ -449,6 +449,21 @@
                 }
             }
 
+            function initPartySelect2($el) {
+                if ($.fn && $.fn.select2) {
+                    if ($el.hasClass('select2-hidden-accessible')) {
+                        $el.select2('destroy');
+                    }
+                    $el.select2({
+                        width: '100%',
+                        placeholder: 'Select Party',
+                        allowClear: true
+                    });
+                }
+            }
+
+            initPartySelect2($('.rowParty'));
+
             // Row Logic (Destination Parties)
             $(document).on('change', '.rowType', function() {
                 let type = $(this).val();
@@ -469,6 +484,7 @@
                         } else {
                             $select.append('<option disabled>No parties found</option>');
                         }
+                        initPartySelect2($select);
                     }).fail(function() {
                         $select.empty().append('<option disabled selected>Error loading party</option>');
                     });
@@ -485,6 +501,7 @@
                         } else {
                             $select.append('<option disabled>No accounts found</option>');
                         }
+                        initPartySelect2($select);
                     }).fail(function() {
                         $select.empty().append('<option disabled selected>Error loading accounts</option>');
                     });
@@ -532,6 +549,7 @@
                 </tr>
             `;
                 $('#voucherTable tbody').append(newRow);
+                initPartySelect2($('#voucherTable tbody tr:last .rowParty'));
             });
 
             $(document).on('click', '.removeRow', function() {
