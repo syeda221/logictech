@@ -1215,39 +1215,7 @@
                     allowClear: true,
                     width: '100%',
                     minimumInputLength: 0,
-                    dropdownParent: $('body'),
-                    ajax: {
-                        url: '{{ route("salecustomers.index") }}',
-                        dataType: 'json',
-                        delay: 200,
-                        data: function(params) {
-                            return {
-                                type: 'all',
-                                search: params.term || ''
-                            };
-                        },
-                        processResults: function(data) {
-                            var list = Array.isArray(data) ? data : (data.results || []);
-                            return {
-                                results: [
-                                    { id: '', text: 'All Customers' }
-                                ].concat(list.map(function(c) {
-                                    var label = c.customer_name || c.text || '';
-                                    if (c.customer_id) {
-                                        label = c.customer_id + ' — ' + label;
-                                    }
-                                    if (c.mobile) {
-                                        label += ' (' + c.mobile + ')';
-                                    }
-                                    return {
-                                        id: c.id,
-                                        text: label
-                                    };
-                                }))
-                            };
-                        },
-                        cache: true
-                    }
+                    dropdownParent: $('body')
                 });
 
                 $cSelect.on('select2:select select2:clear', function(e) {
