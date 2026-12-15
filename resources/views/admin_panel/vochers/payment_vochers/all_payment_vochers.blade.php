@@ -27,36 +27,36 @@
                                 ->sort()
                                 ->values();
                         @endphp
-                        <div class="p-3 mb-3 rounded-3 border bg-light">
+                        <div class="p-3 mb-3 rounded-3 border bg-white shadow-sm" style="border-color: #e2e8f0 !important;">
                             <div class="row g-2 align-items-end">
-                                <div class="col-md-3 col-sm-6">
-                                    <label class="form-label small fw-bold text-dark mb-1">Live Search</label>
-                                    <input type="text" id="pvLiveSearch" class="form-control form-control-sm" placeholder="Search party, voucher, remarks, ref...">
+                                <div class="col-lg-3 col-md-6">
+                                    <label class="form-label small fw-bold text-secondary mb-1 text-uppercase" style="font-size: 0.7rem; letter-spacing: 0.4px;">Live Search</label>
+                                    <input type="text" id="pvLiveSearch" class="form-control form-control-sm" style="height: 36px; border-radius: 8px; border: 1px solid #cbd5e1;" placeholder="Search party, voucher, remarks, ref...">
                                 </div>
-                                <div class="col-md-3 col-sm-6">
-                                    <label class="form-label small fw-bold text-dark mb-1">Vendor / Party</label>
-                                    <select id="pvVendorFilter" class="form-select form-select-sm">
+                                <div class="col-lg-3 col-md-6">
+                                    <label class="form-label small fw-bold text-secondary mb-1 text-uppercase" style="font-size: 0.7rem; letter-spacing: 0.4px;">Vendor / Party</label>
+                                    <select id="pvVendorFilter" class="form-select form-select-sm" style="height: 36px; border-radius: 8px; border: 1px solid #cbd5e1;">
                                         <option value="">All Vendors / Parties</option>
                                         @foreach ($uniqueParties as $partyOpt)
                                             <option value="{{ $partyOpt }}">{{ $partyOpt }}</option>
                                         @endforeach
                                     </select>
                                 </div>
-                                <div class="col-md-2 col-sm-6">
-                                    <label class="form-label small fw-bold text-dark mb-1">Voucher No</label>
-                                    <input type="text" id="pvVoucherFilter" class="form-control form-control-sm" placeholder="e.g. PV-2026-0008">
+                                <div class="col-lg-2 col-md-4">
+                                    <label class="form-label small fw-bold text-secondary mb-1 text-uppercase" style="font-size: 0.7rem; letter-spacing: 0.4px;">Voucher No</label>
+                                    <input type="text" id="pvVoucherFilter" class="form-control form-control-sm" style="height: 36px; border-radius: 8px; border: 1px solid #cbd5e1;" placeholder="e.g. PV-2026-0008">
                                 </div>
-                                <div class="col-md-1-5 col-sm-3" style="flex: 0 0 auto; width: 135px;">
-                                    <label class="form-label small fw-bold text-dark mb-1">From Date</label>
-                                    <input type="date" id="pvFromDate" class="form-control form-control-sm">
+                                <div class="col-lg-auto col-md-4" style="min-width: 145px;">
+                                    <label class="form-label small fw-bold text-secondary mb-1 text-uppercase" style="font-size: 0.7rem; letter-spacing: 0.4px;">From Date</label>
+                                    <input type="date" id="pvFromDate" class="form-control form-control-sm" style="height: 36px; border-radius: 8px; border: 1px solid #cbd5e1;">
                                 </div>
-                                <div class="col-md-1-5 col-sm-3" style="flex: 0 0 auto; width: 135px;">
-                                    <label class="form-label small fw-bold text-dark mb-1">To Date</label>
-                                    <input type="date" id="pvToDate" class="form-control form-control-sm">
+                                <div class="col-lg-auto col-md-4" style="min-width: 145px;">
+                                    <label class="form-label small fw-bold text-secondary mb-1 text-uppercase" style="font-size: 0.7rem; letter-spacing: 0.4px;">To Date</label>
+                                    <input type="date" id="pvToDate" class="form-control form-control-sm" style="height: 36px; border-radius: 8px; border: 1px solid #cbd5e1;">
                                 </div>
                                 <div class="col-auto d-flex align-items-end gap-2">
-                                    <button type="button" id="pvResetFilters" class="btn btn-sm btn-outline-secondary fw-semibold">Reset</button>
-                                    <span id="pvMatchBadge" class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-2" style="font-size: 0.78rem;">
+                                    <button type="button" id="pvResetFilters" class="btn btn-sm btn-outline-secondary fw-semibold px-3" style="height: 36px; border-radius: 8px;">Reset</button>
+                                    <span id="pvMatchBadge" class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 d-inline-flex align-items-center" style="height: 36px; border-radius: 8px; font-size: 0.78rem;">
                                         {{ $receipts->count() }} Vouchers
                                     </span>
                                 </div>
@@ -137,7 +137,27 @@
     </div>
 @endsection
 
-@section('scripts')
+@section('js')
+<style>
+    #pvVendorFilter + .select2-container .select2-selection--single {
+        height: 36px !important;
+        border: 1px solid #cbd5e1 !important;
+        border-radius: 8px !important;
+        display: flex !important;
+        align-items: center !important;
+        background-color: #ffffff !important;
+    }
+    #pvVendorFilter + .select2-container .select2-selection__rendered {
+        line-height: 34px !important;
+        padding-left: 10px !important;
+        font-size: 0.85rem !important;
+        color: #1e293b !important;
+    }
+    #pvVendorFilter + .select2-container .select2-selection__arrow {
+        height: 34px !important;
+        right: 6px !important;
+    }
+</style>
 <script>
 (function () {
     var searchEl = document.getElementById('pvLiveSearch');
@@ -202,8 +222,13 @@
     }
 
     if (window.jQuery && jQuery.fn && jQuery.fn.select2 && vendorEl) {
-        jQuery(vendorEl).select2({ width: '100%', allowClear: true, placeholder: 'All Vendors / Parties' })
-            .on('change', applyPvFilters);
+        jQuery(vendorEl).select2({
+            width: '100%',
+            allowClear: true,
+            placeholder: 'All Vendors / Parties',
+            minimumInputLength: 0,
+            dropdownParent: jQuery('body')
+        }).on('change', applyPvFilters);
     }
 })();
 </script>
