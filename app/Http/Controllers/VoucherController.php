@@ -1762,7 +1762,7 @@ class VoucherController extends Controller
                                 'credit' => 0,
                                 'party_type' => $linePartyType,
                                 'party_id' => $linePartyId,
-                                'narration' => $request->narration_text[$idx] ?? "Payment to " . $type,
+                                'narration' => ! empty($request->narration_text[$idx]) ? $request->narration_text[$idx] : ($request->remarks ?: 'Payment to ' . $type),
                             ];
                         }
                     }
