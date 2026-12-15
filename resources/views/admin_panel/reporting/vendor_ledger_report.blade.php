@@ -472,7 +472,7 @@
                             <tr>
                                 <th style="width: 10%;">Date</th>
                                 <th style="width: 12%;">Ref / Invoice</th>
-                                <th style="width: 18%;">Vendor</th>
+                                <th id="vendorColHeader" style="width: 18%;">Vendor</th>
                                 <th>Description</th>
                                 <th style="width: 12%;">Debit (Dr)</th>
                                 <th style="width: 12%;">Credit (Cr)</th>
@@ -677,12 +677,15 @@
                     let formattedOpening = 'Rs ' + Math.abs(lastBalance).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' ' + openLabel;
                     $('#pillOpeningBalance, #mobPillOpeningBalance').text(formattedOpening);
 
+                    let showVendorCol = (!res.vendor || !res.vendor.id || res.vendor.id === 'all');
+                    $('#vendorColHeader').toggle(showVendorCol);
+
                     // Desktop Opening Row
                     let html = `
                         <tr class="bg-light fw-bold">
                             <td class="text-center">-</td>
                             <td class="text-center">-</td>
-                            <td class="text-center">-</td>
+                            ${showVendorCol ? '<td class="text-center">-</td>' : ''}
                             <td class="text-start">Opening Balance (B/F)</td>
                             <td class="text-end">-</td>
                             <td class="text-end">-</td>
@@ -722,7 +725,7 @@
                             <tr>
                                 <td class="text-center small text-nowrap">${t.date}</td>
                                 <td class="text-center"><span class="badge bg-light text-primary border font-monospace">${t.invoice ?? '-'}</span></td>
-                                <td class="fw-bold text-dark">${vendName}</td>
+                                ${showVendorCol ? `<td class="fw-bold text-dark">${vendName}</td>` : ''}
                                 <td class="text-start">${typeBadge}${t.description}</td>
                                 <td class="text-end text-success fw-semibold">${debit > 0 ? 'Rs ' + debit.toLocaleString(undefined, {minimumFractionDigits: 2}) : '-'}</td>
                                 <td class="text-end text-danger fw-semibold">${credit > 0 ? 'Rs ' + credit.toLocaleString(undefined, {minimumFractionDigits: 2}) : '-'}</td>
@@ -777,7 +780,7 @@
 
                     html += `
                         <tr class="ledger-total-strip">
-                            <td colspan="4" class="text-end align-middle">
+                            <td colspan="${showVendorCol ? 4 : 3}" class="text-end align-middle">
                                 <span class="fw-bold text-white text-uppercase" style="font-size: 0.82rem; letter-spacing: 0.8px;">
                                     TOTALS:
                                 </span>
