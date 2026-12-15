@@ -19,6 +19,49 @@
                 </div>
                 <div class="card shadow border-0 rounded-4">
                     <div class="card-body">
+                        @php
+                            $uniqueParties = $receipts->pluck('party_name')
+                                ->map(fn($v) => trim((string) $v))
+                                ->filter(fn($v) => $v !== '' && $v !== '-')
+                                ->unique()
+                                ->sort()
+                                ->values();
+                        @endphp
+                        <div class="p-3 mb-3 rounded-3 border bg-light">
+                            <div class="row g-2 align-items-end">
+                                <div class="col-md-3 col-sm-6">
+                                    <label class="form-label small fw-bold text-dark mb-1">Live Search</label>
+                                    <input type="text" id="pvLiveSearch" class="form-control form-control-sm" placeholder="Search party, voucher, remarks, ref...">
+                                </div>
+                                <div class="col-md-3 col-sm-6">
+                                    <label class="form-label small fw-bold text-dark mb-1">Vendor / Party</label>
+                                    <select id="pvVendorFilter" class="form-select form-select-sm">
+                                        <option value="">All Vendors / Parties</option>
+                                        @foreach ($uniqueParties as $partyOpt)
+                                            <option value="{{ $partyOpt }}">{{ $partyOpt }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="col-md-2 col-sm-6">
+                                    <label class="form-label small fw-bold text-dark mb-1">Voucher No</label>
+                                    <input type="text" id="pvVoucherFilter" class="form-control form-control-sm" placeholder="e.g. PV-2026-0008">
+                                </div>
+                                <div class="col-md-1-5 col-sm-3" style="flex: 0 0 auto; width: 135px;">
+                                    <label class="form-label small fw-bold text-dark mb-1">From Date</label>
+                                    <input type="date" id="pvFromDate" class="form-control form-control-sm">
+                                </div>
+                                <div class="col-md-1-5 col-sm-3" style="flex: 0 0 auto; width: 135px;">
+                                    <label class="form-label small fw-bold text-dark mb-1">To Date</label>
+                                    <input type="date" id="pvToDate" class="form-control form-control-sm">
+                                </div>
+                                <div class="col-auto d-flex align-items-end gap-2">
+                                    <button type="button" id="pvResetFilters" class="btn btn-sm btn-outline-secondary fw-semibold">Reset</button>
+                                    <span id="pvMatchBadge" class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-2" style="font-size: 0.78rem;">
+                                        {{ $receipts->count() }} Vouchers
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
                         <div class="table-responsive mt-2 mb-4">
                             <table id="example" class="table table-bordered table-striped">
                                 <thead class="table-dark">
@@ -54,7 +97,11 @@
                                                 ? implode(', ', $narrations)
                                                 : $item->narration_id;
                                         @endphp
-                                        <tr>
+                                        <tr class="pv-row"
+                                            data-voucher="{{ strtolower((string) $item->pvid) }}"
+                                            data-date="{{ (string) $item->receipt_date }}"
+                                            data-party="{{ strtolower((string) $item->party_name) }}"
+                                            data-search="{{ strtolower(trim($item->id . ' ' . $item->pvid . ' ' . $item->receipt_date . ' ' . $item->entry_date . ' ' . $item->type_label . ' ' . $item->party_name . ' ' . $reference . ' ' . $item->remarks . ' ' . $item->total_amount)) }}">
                                             <td>{{ $item->id }}</td>
                                             <td>{{ $item->pvid }}</td>
                                             <td>{{ $item->receipt_date }}</td>
@@ -91,4 +138,73 @@
 @endsection
 
 @section('scripts')
+<script>
+(function () {
+    var searchEl = document.getElementById('pvLiveSearch');
+    var vendorEl = document.getElementById('pvVendorFilter');
+    var voucherEl = document.getElementById('pvVoucherFilter');
+    var fromEl = document.getElementById('pvFromDate');
+    var toEl = document.getElementById('pvToDate');
+    var resetEl = document.getElementById('pvResetFilters');
+    var badgeEl = document.getElementById('pvMatchBadge');
+
+    function applyPvFilters() {
+        var q = (searchEl ? searchEl.value : '').trim().toLowerCase();
+        var vendor = (vendorEl ? vendorEl.value : '').trim().toLowerCase();
+        var voucher = (voucherEl ? voucherEl.value : '').trim().toLowerCase();
+        var fromDate = fromEl ? fromEl.value : '';
+        var toDate = toEl ? toEl.value : '';
+
+        var rows = document.querySelectorAll('#example tbody tr.pv-row');
+        var visible = 0;
+        rows.forEach(function (row) {
+            var rVoucher = row.getAttribute('data-voucher') || '';
+            var rDate = row.getAttribute('data-date') || '';
+            var rParty = row.getAttribute('data-party') || '';
+            var rSearch = row.getAttribute('data-search') || '';
+
+            var match = true;
+            if (q && rSearch.indexOf(q) === -1) match = false;
+            if (vendor && rParty !== vendor) match = false;
+            if (voucher && rVoucher.indexOf(voucher) === -1) match = false;
+            if (fromDate && rDate && rDate < fromDate) match = false;
+            if (toDate && rDate && rDate > toDate) match = false;
+
+            row.style.display = match ? '' : 'none';
+            if (match) visible++;
+        });
+
+        if (badgeEl) {
+            badgeEl.textContent = visible + ' Voucher' + (visible === 1 ? '' : 's');
+        }
+    }
+
+    [searchEl, voucherEl].forEach(function (el) {
+        if (el) el.addEventListener('input', applyPvFilters);
+    });
+    [vendorEl, fromEl, toEl].forEach(function (el) {
+        if (el) el.addEventListener('change', applyPvFilters);
+    });
+    if (resetEl) {
+        resetEl.addEventListener('click', function () {
+            if (searchEl) searchEl.value = '';
+            if (vendorEl) {
+                vendorEl.value = '';
+                if (window.jQuery && jQuery(vendorEl).hasClass('select2-hidden-accessible')) {
+                    jQuery(vendorEl).val('').trigger('change');
+                }
+            }
+            if (voucherEl) voucherEl.value = '';
+            if (fromEl) fromEl.value = '';
+            if (toEl) toEl.value = '';
+            applyPvFilters();
+        });
+    }
+
+    if (window.jQuery && jQuery.fn && jQuery.fn.select2 && vendorEl) {
+        jQuery(vendorEl).select2({ width: '100%', allowClear: true, placeholder: 'All Vendors / Parties' })
+            .on('change', applyPvFilters);
+    }
+})();
+</script>
 @endsection
