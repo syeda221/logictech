@@ -1393,7 +1393,7 @@
             // Reset Terms & Conditions to Default
             $('#btnResetTerms').on('click', function(e) {
                 e.preventDefault();
-                $('#termsAndConditions').val("{{ \App\Models\Setting::get('invoice_terms', '1. Payment terms as agreed. 2. Warranty 1 year. 3. Goods once sold will not be returned without authorization.') }}");
+                $('#termsAndConditions').val(@json(\App\Models\Setting::get('invoice_terms', '1. Payment terms as agreed. 2. Warranty 1 year. 3. Goods once sold will not be returned without authorization.')));
             });
         });
     </script>
@@ -1426,13 +1426,15 @@
                     updateGrandTotals();
                 }
 
-                if (typeof refreshPostedState === 'function') {
-                    refreshPostedState();
+                try {
+                    if (typeof refreshPostedState === 'function') {
+                        refreshPostedState();
+                    }
+                } finally {
+                    setTimeout(() => {
+                        $('#pageLoader').addClass('d-none');
+                    }, 300);
                 }
-
-                setTimeout(() => {
-                    $('#pageLoader').addClass('d-none');
-                }, 300);
             });
         </script>
     @endif
