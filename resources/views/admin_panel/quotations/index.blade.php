@@ -648,6 +648,38 @@
                             </form>
                         </div>
 
+                        {{-- Table Live Search Bar --}}
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                            <span id="quotationsLiveSearchCount" class="small text-muted fw-semibold"></span>
+                            <div class="input-group input-group-sm" style="max-width: 280px;">
+                                <span class="input-group-text bg-white border-end-0 text-muted"><i class="fas fa-search"></i></span>
+                                <input type="text" id="quotationsLiveSearchInput" class="form-control border-start-0" placeholder="Search customer, quote no, product..." autocomplete="off">
+                            </div>
+                        </div>
+                        <script>
+                        (function () {
+                            var input = document.getElementById('quotationsLiveSearchInput');
+                            var countEl = document.getElementById('quotationsLiveSearchCount');
+                            var table = document.getElementById('quotations-table');
+                            if (!input || !table) return;
+                            input.addEventListener('input', function () {
+                                var q = (input.value || '').trim().toLowerCase();
+                                var rows = table.querySelectorAll('tbody tr');
+                                var shown = 0, total = 0;
+                                rows.forEach(function (tr) {
+                                    if (tr.querySelector('td[colspan]')) return;
+                                    total++;
+                                    var match = !q || (tr.textContent || '').toLowerCase().indexOf(q) !== -1;
+                                    tr.style.display = match ? '' : 'none';
+                                    if (match) shown++;
+                                });
+                                if (countEl) {
+                                    countEl.textContent = q ? ('Showing ' + shown + ' of ' + total + ' quotations') : '';
+                                }
+                            });
+                        })();
+                        </script>
+
                         {{-- Table Container (Matches Image 3 Column Structure) --}}
                         <div class="erp-table-responsive table-responsive">
                             <table id="quotations-table" class="table erp-table datanew" style="width:100%">
