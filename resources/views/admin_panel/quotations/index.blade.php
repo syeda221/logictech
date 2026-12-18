@@ -658,11 +658,12 @@
                         </div>
                         <script>
                         (function () {
-                            var input = document.getElementById('quotationsLiveSearchInput');
-                            var countEl = document.getElementById('quotationsLiveSearchCount');
-                            var table = document.getElementById('quotations-table');
-                            if (!input || !table) return;
-                            input.addEventListener('input', function () {
+                            document.addEventListener('input', function (e) {
+                                if (!e.target || e.target.id !== 'quotationsLiveSearchInput') return;
+                                var input = e.target;
+                                var countEl = document.getElementById('quotationsLiveSearchCount');
+                                var table = document.getElementById('quotations-table');
+                                if (!table) return;
                                 var q = (input.value || '').trim().toLowerCase();
                                 var rows = table.querySelectorAll('tbody tr');
                                 var shown = 0, total = 0;

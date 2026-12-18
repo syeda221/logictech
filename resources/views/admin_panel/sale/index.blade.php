@@ -869,11 +869,12 @@
                         </div>
                         <script>
                         (function () {
-                            var input = document.getElementById('salesLiveSearchInput');
-                            var countEl = document.getElementById('salesLiveSearchCount');
-                            var table = document.getElementById('sales-table');
-                            if (!input || !table) return;
-                            input.addEventListener('input', function () {
+                            document.addEventListener('input', function (e) {
+                                if (!e.target || e.target.id !== 'salesLiveSearchInput') return;
+                                var input = e.target;
+                                var countEl = document.getElementById('salesLiveSearchCount');
+                                var table = document.getElementById('sales-table');
+                                if (!table) return;
                                 var q = (input.value || '').trim().toLowerCase();
                                 var rows = table.querySelectorAll('tbody tr');
                                 var shown = 0, total = 0;
