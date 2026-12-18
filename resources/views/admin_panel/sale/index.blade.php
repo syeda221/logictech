@@ -882,7 +882,7 @@
                                     if (tr.querySelector('td[colspan]')) return;
                                     total++;
                                     var match = !q || (tr.textContent || '').toLowerCase().indexOf(q) !== -1;
-                                    tr.style.display = match ? '' : 'none';
+                                    tr.style.setProperty('display', match ? '' : 'none', 'important');
                                     if (match) shown++;
                                 });
                                 if (countEl) {
