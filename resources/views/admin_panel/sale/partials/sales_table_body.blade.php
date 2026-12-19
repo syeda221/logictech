@@ -246,10 +246,18 @@
             {!! $balanceBadgeHtml !!}
         </td>
         <td class="text-nowrap small text-muted font-monospace" style="font-size: 0.75rem;">
-            {{ $sale->created_at->format('d/m/Y') }}
+            <div>{{ $sale->created_at->format('d/m/Y') }}</div>
+            @if(!empty($sale->estimated_delivery_date))
+                <div class="text-primary" style="font-size: 0.68rem;">Est: {{ \Carbon\Carbon::parse($sale->estimated_delivery_date)->format('d/m/Y') }}</div>
+            @endif
         </td>
         <td class="text-nowrap text-center">{!! $saleStatusBadge !!}</td>
-        <td class="text-nowrap text-center sale-state-cell" data-sale-id="{{ $sale->id }}">{!! $orderStatusBadge !!}</td>
+        <td class="text-nowrap text-center sale-state-cell" data-sale-id="{{ $sale->id }}">
+            {!! $orderStatusBadge !!}
+            @if($ordStatus === 'delivered' && !empty($sale->delivery_date))
+                <div class="text-success font-monospace mt-1" style="font-size: 0.68rem;">Deliv: {{ \Carbon\Carbon::parse($sale->delivery_date)->format('d/m/Y') }}</div>
+            @endif
+        </td>
         <td class="pe-2 text-center text-nowrap">
             <div class="dropdown d-inline-block">
                 <button class="btn btn-erp-table-action dropdown-toggle shadow-none" type="button" data-toggle="dropdown" aria-expanded="false">
