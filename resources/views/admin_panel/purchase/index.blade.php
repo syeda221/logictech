@@ -1199,9 +1199,32 @@
             });
         }
 
-        // Show Credit Purchase Modal
+        // Show Credit Purchase Modal (New Mode)
         $(document).on('click', '#btnCreditPurchaseModal, .btn-open-credit-purchase', function(e) {
             e.preventDefault();
+            $('#creditPurchaseModalLabel').html('<i class="fas fa-credit-card me-2"></i> New Credit Purchase');
+            $('#creditPurchaseForm').attr('action', "{{ route('purchase.credit_store') }}");
+            $('#creditPurchaseForm')[0].reset();
+            $('#cp_purchase_date').val("{{ date('Y-m-d') }}");
+            $('#cp_vendor_id').val('').trigger('change');
+            $('#btnSaveCreditPurchase').html('<i class="fas fa-check-circle me-1"></i> Save & Post to Ledger');
+            $('#creditPurchaseModal').modal('show');
+        });
+
+        // Show Credit Purchase Modal (Edit Mode)
+        $(document).on('click', '.btn-edit-credit-purchase', function(e) {
+            e.preventDefault();
+            var $btn = $(this);
+            var id = $btn.data('id');
+            var inv = $btn.data('invoice') || '';
+            $('#creditPurchaseModalLabel').html('<i class="fas fa-edit me-2"></i> Edit Credit Purchase (#' + inv + ')');
+            $('#creditPurchaseForm').attr('action', "{{ url('purchase/credit-update') }}/" + id);
+            $('#cp_vendor_id').val($btn.data('vendor-id')).trigger('change');
+            $('#cp_purchase_date').val($btn.data('date'));
+            $('#cp_m_bill').val($btn.data('mbill'));
+            $('#cp_amount').val($btn.data('amount'));
+            $('#cp_description').val($btn.data('description'));
+            $('#btnSaveCreditPurchase').html('<i class="fas fa-save me-1"></i> Update & Sync Ledger');
             $('#creditPurchaseModal').modal('show');
         });
 

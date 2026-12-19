@@ -103,10 +103,34 @@
                 </button>
                 <ul class="dropdown-menu dropdown-menu-right border-0 shadow-lg rounded-3">
                     @can('purchases.edit')
+                        @php
+                            $isCreditPurchase = ($purchase->payment_method === 'credit' && $purchase->items->isEmpty());
+                            $cpMbill = $purchase->proforma_invoice_no ?? '';
+                            $cpDesc = $purchase->note ?? '';
+                            if ($cpMbill !== '' && str_starts_with($cpDesc, $cpMbill . ' - ')) {
+                                $cpDesc = substr($cpDesc, strlen($cpMbill . ' - '));
+                            } elseif ($cpMbill !== '' && $cpDesc === $cpMbill) {
+                                $cpDesc = '';
+                            }
+                        @endphp
                         <li>
-                            <a class="dropdown-item d-flex align-items-center gap-2 py-2" href="{{ route('purchase.edit', $purchase->id) }}">
-                                <i class="fas fa-edit text-primary fa-fw"></i> Edit (Simple)
-                            </a>
+                            @if ($isCreditPurchase)
+                                <a class="dropdown-item d-flex align-items-center gap-2 py-2 btn-edit-credit-purchase"
+                                   href="javascript:void(0)"
+                                   data-id="{{ $purchase->id }}"
+                                   data-invoice="{{ $purchase->invoice_no }}"
+                                   data-vendor-id="{{ $purchase->vendor_id }}"
+                                   data-date="{{ $purchase->purchase_date ? \Carbon\Carbon::parse($purchase->purchase_date)->format('Y-m-d') : date('Y-m-d') }}"
+                                   data-mbill="{{ $cpMbill }}"
+                                   data-amount="{{ (float) $purchase->net_amount }}"
+                                   data-description="{{ $cpDesc }}">
+                                    <i class="fas fa-edit text-primary fa-fw"></i> Edit Credit Purchase
+                                </a>
+                            @else
+                                <a class="dropdown-item d-flex align-items-center gap-2 py-2" href="{{ route('purchase.edit', $purchase->id) }}">
+                                    <i class="fas fa-edit text-primary fa-fw"></i> Edit (Simple)
+                                </a>
+                            @endif
                         </li>
                     @endcan
 
@@ -223,9 +247,24 @@
                 {{-- Mobile Action Buttons Grid --}}
                 <div class="d-grid gap-2 mt-2" style="display: grid; grid-template-columns: 1fr 1fr;">
                     @can('purchases.edit')
-                        <a href="{{ route('purchase.edit', $purchase->id) }}" class="btn btn-sm btn-outline-primary fw-bold" style="border-radius: 8px;">
-                            <i class="fas fa-edit me-1"></i> Edit (Simple)
-                        </a>
+                        @if ($isCreditPurchase)
+                            <a href="javascript:void(0)"
+                               class="btn btn-sm btn-outline-primary fw-bold btn-edit-credit-purchase"
+                               style="border-radius: 8px;"
+                               data-id="{{ $purchase->id }}"
+                               data-invoice="{{ $purchase->invoice_no }}"
+                               data-vendor-id="{{ $purchase->vendor_id }}"
+                               data-date="{{ $purchase->purchase_date ? \Carbon\Carbon::parse($purchase->purchase_date)->format('Y-m-d') : date('Y-m-d') }}"
+                               data-mbill="{{ $cpMbill }}"
+                               data-amount="{{ (float) $purchase->net_amount }}"
+                               data-description="{{ $cpDesc }}">
+                                <i class="fas fa-edit me-1"></i> Edit Credit
+                            </a>
+                        @else
+                            <a href="{{ route('purchase.edit', $purchase->id) }}" class="btn btn-sm btn-outline-primary fw-bold" style="border-radius: 8px;">
+                                <i class="fas fa-edit me-1"></i> Edit (Simple)
+                            </a>
+                        @endif
                     @endcan
 
                     @if ($purchase->status_purchase != 'draft')

@@ -2288,4 +2288,108 @@ class PurchaseController extends Controller
             return redirect()->back()->withInput()->with('error', 'Failed to save credit purchase: ' . $e->getMessage());
         }
     }
+
+    /**
+     * Update an existing Direct Credit Purchase (No Items) and re-sync Vendor Ledger & Accounting
+     */
+    public function updateCreditPurchase(Request $request, $id)
+    {
+        $request->validate([
+            'vendor_id' => 'required|exists:vendors,id',
+            'm_bill' => 'required|string|max:255',
+            'amount' => 'required|numeric|min:0.01',
+            'purchase_date' => 'required|date',
+            'description' => 'nullable|string|max:1000',
+        ]);
+
+        try {
+            return DB::transaction(function () use ($request, $id) {
+                $purchase = Purchase::findOrFail($id);
+                $oldVendorId = $purchase->vendor_id;
+                $oldNetAmount = (float) $purchase->net_amount;
+                $newAmount = (float) $request->amount;
+
+                $fullNote = trim($request->m_bill . ($request->description ? ' - ' . $request->description : ''));
+
+                $purchase->update([
+                    'vendor_id' => $request->vendor_id,
+                    'proforma_invoice_no' => $request->m_bill,
+                    'purchase_date' => $request->purchase_date,
+                    'note' => $fullNote,
+                    'subtotal' => $newAmount,
+                    'net_amount' => $newAmount,
+                    'due_amount' => max(0, $newAmount - (float) $purchase->paid_amount),
+                ]);
+
+                // Re-sync Legacy VendorLedger
+                if ($oldVendorId != $purchase->vendor_id) {
+                    if ($oldVendorId) {
+                        $oldLedger = \App\Models\VendorLedger::where('vendor_id', $oldVendorId)->first();
+                        if ($oldLedger) {
+                            $oldLedger->closing_balance = (float) $oldLedger->closing_balance - $oldNetAmount;
+                            $oldLedger->save();
+                        }
+                    }
+                    $prevClosing = \App\Models\VendorLedger::where('vendor_id', $purchase->vendor_id)
+                        ->value('closing_balance') ?? 0;
+                    \App\Models\VendorLedger::updateOrCreate(
+                        ['vendor_id' => $purchase->vendor_id],
+                        [
+                            'vendor_id' => $purchase->vendor_id,
+                            'admin_or_user_id' => auth()->id(),
+                            'previous_balance' => $prevClosing,
+                            'opening_balance' => $prevClosing,
+                            'closing_balance' => $prevClosing + $newAmount,
+                        ]
+                    );
+                } else {
+                    $diff = $newAmount - $oldNetAmount;
+                    $ledger = \App\Models\VendorLedger::where('vendor_id', $purchase->vendor_id)->first();
+                    if ($ledger) {
+                        $ledger->closing_balance = (float) $ledger->closing_balance + $diff;
+                        $ledger->save();
+                    }
+                }
+
+                // Re-sync Double-Entry Accounting via TransactionService
+                try {
+                    \App\Models\JournalEntry::where('source_type', Purchase::class)
+                        ->where('source_id', $purchase->id)
+                        ->delete();
+                    \App\Models\JournalEntry::where('description', 'like', "%Purchase Invoice #{$purchase->invoice_no}%")
+                        ->delete();
+
+                    $transactionService = app(\App\Services\TransactionService::class);
+                    $transactionService->createPurchaseVoucher($purchase);
+                } catch (\Exception $e) {
+                    \Log::error('Accounting voucher re-sync error for credit purchase: ' . $e->getMessage());
+                }
+
+                $msg = "Credit Purchase #{$purchase->invoice_no} updated successfully!";
+
+                if ($request->ajax() || $request->wantsJson()) {
+                    return response()->json([
+                        'status'   => 'success',
+                        'success'  => $msg,
+                        'message'  => $msg,
+                        'reload'   => true,
+                        'purchase' => $purchase,
+                    ]);
+                }
+
+                return redirect()->route('Purchase.home')->with('success', $msg);
+            });
+        } catch (\Exception $e) {
+            \Log::error('Credit Purchase Update Error: ' . $e->getMessage());
+            if ($request->ajax() || $request->wantsJson()) {
+                return response()->json([
+                    'status'  => 'error',
+                    'error'   => 'Failed to update credit purchase: ' . $e->getMessage(),
+                    'message' => 'Failed to update credit purchase: ' . $e->getMessage(),
+                ], 422);
+            }
+
+            return redirect()->back()->withInput()->with('error', 'Failed to update credit purchase: ' . $e->getMessage());
+        }
+    }
 }
