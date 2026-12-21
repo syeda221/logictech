@@ -1199,9 +1199,12 @@
             });
         }
 
+        window.__cpEditingVendorId = null;
+
         // Show Credit Purchase Modal (New Mode)
         $(document).on('click', '#btnCreditPurchaseModal, .btn-open-credit-purchase', function(e) {
             e.preventDefault();
+            window.__cpEditingVendorId = null;
             $('#creditPurchaseModalLabel').html('<i class="fas fa-credit-card me-2"></i> New Credit Purchase');
             $('#creditPurchaseForm').attr('action', "{{ route('purchase.credit_store') }}");
             $('#creditPurchaseForm')[0].reset();
@@ -1217,9 +1220,10 @@
             var $btn = $(this);
             var id = $btn.data('id');
             var inv = $btn.data('invoice') || '';
+            window.__cpEditingVendorId = $btn.data('vendor-id') || null;
             $('#creditPurchaseModalLabel').html('<i class="fas fa-edit me-2"></i> Edit Credit Purchase (#' + inv + ')');
             $('#creditPurchaseForm').attr('action', "{{ url('purchase/credit-update') }}/" + id);
-            $('#cp_vendor_id').val($btn.data('vendor-id')).trigger('change');
+            $('#cp_vendor_id').val(window.__cpEditingVendorId).trigger('change');
             $('#cp_purchase_date').val($btn.data('date'));
             $('#cp_m_bill').val($btn.data('mbill'));
             $('#cp_amount').val($btn.data('amount'));
@@ -1230,8 +1234,8 @@
 
         // Initialize Select2 & refresh vendors when Credit Purchase modal opens
         $('#creditPurchaseModal').on('shown.bs.modal', function () {
-            // Re-fetch latest vendors in case new ones were added
-            refreshVendorDropdowns();
+            // Re-fetch latest vendors in case new ones were added (preserving edited vendor)
+            refreshVendorDropdowns(window.__cpEditingVendorId);
 
             if ($.fn.select2) {
                 $('#cp_vendor_id').select2({
@@ -1241,8 +1245,21 @@
                     width: '100%'
                 });
             }
+            if (window.__cpEditingVendorId) {
+                $('#cp_vendor_id').val(window.__cpEditingVendorId).trigger('change.select2');
+            }
             $('#cp_m_bill').trigger('focus');
         });
+
+        // Auto-open Edit Credit Purchase modal when redirected from /purchase/edit/{id}
+        @if (request('edit_credit'))
+            setTimeout(function() {
+                var $target = $('.btn-edit-credit-purchase[data-id="{{ (int) request('edit_credit') }}"]').first();
+                if ($target.length) {
+                    $target.trigger('click');
+                }
+            }, 200);
+        @endif
 
         // Open Quick Add Vendor Modal from inside Credit Purchase Modal
         $(document).on('click', '#btnOpenAddVendorFromCP', function(e) {
