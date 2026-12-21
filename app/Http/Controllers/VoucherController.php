@@ -1527,6 +1527,9 @@ class VoucherController extends Controller
                 }
                 $receiptVoucher->update(['settled_invoices' => json_encode($settledSaleIds)]);
                 \Log::info('Invoice Settlement Done on Update. Voucher: ' . $rvid . ', Settled: ' . json_encode($settledSaleIds));
+            } else {
+                // Ensure zeroed-out or non-customer receipts never keep stale invoice settlement links
+                $receiptVoucher->update(['settled_invoices' => json_encode([])]);
             }
 
             // 6. V2 Integration
