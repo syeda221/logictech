@@ -60,11 +60,6 @@ class PurchaseController extends Controller
     {
         $purchase = Purchase::with(['items.product', 'vendor', 'warehouse'])->findOrFail($id);
 
-        // Credit Purchases (direct vendor bookings without items) must always edit via the Credit Purchase modal
-        if ($purchase->payment_method === 'credit' && $purchase->items->isEmpty()) {
-            return redirect()->route('Purchase.home', ['edit_credit' => $purchase->id]);
-        }
-
         $items = $purchase->items->map(function ($item) use ($purchase) {
             $pendingQty = max(0, $item->qty - ($item->received_qty ?? 0));
             return [
@@ -1664,11 +1659,6 @@ class PurchaseController extends Controller
     public function Invoice($id)
     {
         $purchase = Purchase::with(['items.product', 'vendor', 'warehouse'])->findOrFail($id);
-
-        // Credit Purchases (direct vendor bookings without items) must always edit via the Credit Purchase modal
-        if ($purchase->payment_method === 'credit' && $purchase->items->isEmpty()) {
-            return redirect()->route('Purchase.home', ['edit_credit' => $purchase->id]);
-        }
         
         $balanceService = app(\App\Services\BalanceService::class);
         $vendor_balance = $balanceService->getVendorBalance($purchase->vendor_id);
