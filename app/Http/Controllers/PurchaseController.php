@@ -2358,10 +2358,19 @@ class PurchaseController extends Controller
 
                 // Re-sync Double-Entry Accounting via TransactionService
                 try {
+                    $journalService = app(\App\Services\JournalEntryService::class);
+                    $oldVouchers = \App\Models\VoucherMaster::where('remarks', "Purchase Voucher #{$purchase->invoice_no}")
+                        ->orWhere('remarks', 'like', "%#{$purchase->invoice_no}%")
+                        ->where('voucher_type', \App\Models\VoucherMaster::TYPE_JOURNAL)
+                        ->get();
+                    foreach ($oldVouchers as $vm) {
+                        $journalService->reverseEntriesForSource($vm);
+                        \App\Models\VoucherDetail::where('voucher_master_id', $vm->id)->delete();
+                        $vm->delete();
+                    }
+
                     \App\Models\JournalEntry::where('source_type', Purchase::class)
                         ->where('source_id', $purchase->id)
-                        ->delete();
-                    \App\Models\JournalEntry::where('description', 'like', "%Purchase Invoice #{$purchase->invoice_no}%")
                         ->delete();
 
                     $transactionService = app(\App\Services\TransactionService::class);
