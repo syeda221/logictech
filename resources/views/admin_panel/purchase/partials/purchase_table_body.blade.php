@@ -117,6 +117,8 @@
                             @if ($isCreditPurchase)
                                 <a class="dropdown-item d-flex align-items-center gap-2 py-2 btn-edit-credit-purchase"
                                    href="javascript:void(0)"
+                                   data-toggle="modal"
+                                   data-target="#creditPurchaseModal"
                                    data-id="{{ $purchase->id }}"
                                    data-invoice="{{ $purchase->invoice_no }}"
                                    data-vendor-id="{{ $purchase->vendor_id }}"
@@ -251,6 +253,8 @@
                             <a href="javascript:void(0)"
                                class="btn btn-sm btn-outline-primary fw-bold btn-edit-credit-purchase"
                                style="border-radius: 8px;"
+                               data-toggle="modal"
+                               data-target="#creditPurchaseModal"
                                data-id="{{ $purchase->id }}"
                                data-invoice="{{ $purchase->invoice_no }}"
                                data-vendor-id="{{ $purchase->vendor_id }}"

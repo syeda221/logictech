@@ -1235,6 +1235,23 @@
             $('#creditPurchaseModal').modal('show');
         });
 
+        // Populate Credit Purchase Modal when opened via Edit button (Bootstrap native trigger or JS)
+        $('#creditPurchaseModal').on('show.bs.modal', function (e) {
+            var $trigger = e.relatedTarget ? $(e.relatedTarget) : null;
+            if ($trigger && $trigger.hasClass('btn-edit-credit-purchase')) {
+                var id = $trigger.attr('data-id');
+                var inv = $trigger.attr('data-invoice') || '';
+                window.__cpEditingVendorId = $trigger.attr('data-vendor-id') || null;
+                $('#creditPurchaseModalLabel').html('<i class="fas fa-edit me-2"></i> Edit Credit Purchase (#' + inv + ')');
+                $('#creditPurchaseForm').attr('action', "{{ url('purchase/credit-update') }}/" + id);
+                $('#cp_purchase_date').val($trigger.attr('data-date') || '');
+                $('#cp_m_bill').val($trigger.attr('data-mbill') || '');
+                $('#cp_amount').val($trigger.attr('data-amount') || '');
+                $('#cp_description').val($trigger.attr('data-description') || '');
+                $('#btnSaveCreditPurchase').html('<i class="fas fa-save me-1"></i> Update & Sync Ledger');
+            }
+        });
+
         // Initialize Select2 & refresh vendors when Credit Purchase modal opens
         $('#creditPurchaseModal').on('shown.bs.modal', function () {
             // Re-fetch latest vendors in case new ones were added (preserving edited vendor)
