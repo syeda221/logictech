@@ -837,6 +837,36 @@
         </div>
     </div>
 </div>
+<script>
+(function () {
+    document.addEventListener('click', function (e) {
+        var btn = e.target && e.target.closest ? e.target.closest('.btn-edit-credit-purchase') : null;
+        if (!btn) return;
+        var id = btn.getAttribute('data-id');
+        var inv = btn.getAttribute('data-invoice') || '';
+        var vendorId = btn.getAttribute('data-vendor-id') || '';
+        window.__cpEditingVendorId = vendorId || null;
+
+        var lbl = document.getElementById('creditPurchaseModalLabel');
+        var form = document.getElementById('creditPurchaseForm');
+        var dateEl = document.getElementById('cp_purchase_date');
+        var mbillEl = document.getElementById('cp_m_bill');
+        var amtEl = document.getElementById('cp_amount');
+        var descEl = document.getElementById('cp_description');
+        var vendorEl = document.getElementById('cp_vendor_id');
+        var saveBtn = document.getElementById('btnSaveCreditPurchase');
+
+        if (lbl) lbl.innerHTML = '<i class="fas fa-edit me-2"></i> Edit Credit Purchase (#' + inv + ')';
+        if (form) form.setAttribute('action', "{{ url('purchase/credit-update') }}/" + id);
+        if (dateEl) dateEl.value = btn.getAttribute('data-date') || '';
+        if (mbillEl) mbillEl.value = btn.getAttribute('data-mbill') || '';
+        if (amtEl) amtEl.value = btn.getAttribute('data-amount') || '';
+        if (descEl) descEl.value = btn.getAttribute('data-description') || '';
+        if (vendorEl) vendorEl.value = vendorId;
+        if (saveBtn) saveBtn.innerHTML = '<i class="fas fa-save me-1"></i> Update & Sync Ledger';
+    }, true);
+})();
+</script>
 
 <!-- Quick Add Vendor Modal -->
 <div class="modal fade" id="addVendorModal" tabindex="-1" aria-labelledby="addVendorModalLabel" aria-hidden="true" style="z-index: 1070;">
