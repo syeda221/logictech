@@ -1235,6 +1235,34 @@
             $('#creditPurchaseModal').modal('show');
         });
 
+        // Vanilla JS capture listener: always pre-fill Edit Credit Purchase before Bootstrap opens modal
+        document.addEventListener('click', function (e) {
+            var btn = e.target && e.target.closest ? e.target.closest('.btn-edit-credit-purchase') : null;
+            if (!btn) return;
+            var id = btn.getAttribute('data-id');
+            var inv = btn.getAttribute('data-invoice') || '';
+            var vendorId = btn.getAttribute('data-vendor-id') || '';
+            window.__cpEditingVendorId = vendorId || null;
+
+            var lbl = document.getElementById('creditPurchaseModalLabel');
+            var form = document.getElementById('creditPurchaseForm');
+            var dateEl = document.getElementById('cp_purchase_date');
+            var mbillEl = document.getElementById('cp_m_bill');
+            var amtEl = document.getElementById('cp_amount');
+            var descEl = document.getElementById('cp_description');
+            var vendorEl = document.getElementById('cp_vendor_id');
+            var saveBtn = document.getElementById('btnSaveCreditPurchase');
+
+            if (lbl) lbl.innerHTML = '<i class="fas fa-edit me-2"></i> Edit Credit Purchase (#' + inv + ')';
+            if (form) form.setAttribute('action', "{{ url('purchase/credit-update') }}/" + id);
+            if (dateEl) dateEl.value = btn.getAttribute('data-date') || '';
+            if (mbillEl) mbillEl.value = btn.getAttribute('data-mbill') || '';
+            if (amtEl) amtEl.value = btn.getAttribute('data-amount') || '';
+            if (descEl) descEl.value = btn.getAttribute('data-description') || '';
+            if (vendorEl) vendorEl.value = vendorId;
+            if (saveBtn) saveBtn.innerHTML = '<i class="fas fa-save me-1"></i> Update & Sync Ledger';
+        }, true);
+
         // Populate Credit Purchase Modal when opened via Edit button (Bootstrap native trigger or JS)
         $('#creditPurchaseModal').on('show.bs.modal', function (e) {
             var $trigger = e.relatedTarget ? $(e.relatedTarget) : null;
