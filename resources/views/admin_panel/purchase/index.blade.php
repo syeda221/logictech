@@ -1218,17 +1218,20 @@
         $(document).on('click', '.btn-edit-credit-purchase', function(e) {
             e.preventDefault();
             var $btn = $(this);
-            var id = $btn.data('id');
-            var inv = $btn.data('invoice') || '';
-            window.__cpEditingVendorId = $btn.data('vendor-id') || null;
-            $('#creditPurchaseModalLabel').html('<i class="fas fa-edit me-2"></i> Edit Credit Purchase (#' + inv + ')');
-            $('#creditPurchaseForm').attr('action', "{{ url('purchase/credit-update') }}/" + id);
-            $('#cp_vendor_id').val(window.__cpEditingVendorId).trigger('change');
-            $('#cp_purchase_date').val($btn.data('date'));
-            $('#cp_m_bill').val($btn.data('mbill'));
-            $('#cp_amount').val($btn.data('amount'));
-            $('#cp_description').val($btn.data('description'));
-            $('#btnSaveCreditPurchase').html('<i class="fas fa-save me-1"></i> Update & Sync Ledger');
+            var id = $btn.attr('data-id');
+            var inv = $btn.attr('data-invoice') || '';
+            window.__cpEditingVendorId = $btn.attr('data-vendor-id') || null;
+            try {
+                $('#creditPurchaseModalLabel').html('<i class="fas fa-edit me-2"></i> Edit Credit Purchase (#' + inv + ')');
+                $('#creditPurchaseForm').attr('action', "{{ url('purchase/credit-update') }}/" + id);
+                $('#cp_purchase_date').val($btn.attr('data-date') || '');
+                $('#cp_m_bill').val($btn.attr('data-mbill') || '');
+                $('#cp_amount').val($btn.attr('data-amount') || '');
+                $('#cp_description').val($btn.attr('data-description') || '');
+                $('#btnSaveCreditPurchase').html('<i class="fas fa-save me-1"></i> Update & Sync Ledger');
+            } catch (err) {
+                console.error('Credit Purchase Edit prefill error:', err);
+            }
             $('#creditPurchaseModal').modal('show');
         });
 
