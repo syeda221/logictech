@@ -1916,9 +1916,19 @@ class ReportingController extends Controller
                 ->get();
             foreach ($sales as $s) {
                 $prods = $s->items->map(function ($it) {
-                    return $it->product ? $it->product->name : ($it->product_name ?? '');
+                    return trim((string) ($it->product_name ?: ($it->product->item_name ?? '')));
                 })->filter()->unique()->values()->all();
-                $salesMap[$s->invoice_no] = !empty($prods) ? implode(', ', $prods) : '-';
+                $prodText = !empty($prods) ? implode(', ', $prods) : '';
+                $subjText = trim((string) ($s->reference ?? ''));
+                if ($prodText !== '' && $subjText !== '') {
+                    $salesMap[$s->invoice_no] = $prodText . ' | Subj: ' . $subjText;
+                } elseif ($prodText !== '') {
+                    $salesMap[$s->invoice_no] = $prodText;
+                } elseif ($subjText !== '') {
+                    $salesMap[$s->invoice_no] = 'Subj: ' . $subjText;
+                } else {
+                    $salesMap[$s->invoice_no] = '-';
+                }
             }
         }
 
@@ -1929,7 +1939,7 @@ class ReportingController extends Controller
                 ->get();
             foreach ($returns as $r) {
                 $prods = $r->items->map(function ($it) {
-                    return $it->product ? $it->product->name : ($it->product_name ?? '');
+                    return trim((string) ($it->product_name ?: ($it->product->item_name ?? '')));
                 })->filter()->unique()->values()->all();
                 $returnsMap[$r->return_invoice] = !empty($prods) ? implode(', ', $prods) : '-';
             }

@@ -649,6 +649,17 @@
                                             <span class="text-dark fw-semibold" style="font-size: 0.78rem;">
                                                 {{ $ledger->description }}
                                             </span>
+                                            @if(!empty($ledger->products))
+                                                <div class="text-secondary mt-1" style="font-size: 0.73rem; line-height: 1.35;">
+                                                    <i class="fas fa-box-open text-primary me-1" style="font-size: 0.68rem;"></i>
+                                                    <span class="fw-semibold text-dark">{{ $ledger->products }}</span>
+                                                </div>
+                                            @endif
+                                            @if(!empty($ledger->subject))
+                                                <div class="text-muted fst-italic" style="font-size: 0.72rem; line-height: 1.3;">
+                                                    <strong class="fst-normal text-secondary">Subj:</strong> {{ $ledger->subject }}
+                                                </div>
+                                            @endif
                                         </td>
 
                                         {{-- Debit (Dr) --}}

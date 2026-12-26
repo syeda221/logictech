@@ -341,12 +341,51 @@ class CustomerController extends Controller
                 $openingBalance = $data['opening_balance'];
                 $closingBalance = $data['closing_balance'] ?? $openingBalance;
                 
+                // Batch-load Sale product names & subject line for Sale Invoice entries
+                $saleInvoiceNos = [];
+                foreach ($data['transactions'] as $t) {
+                    $descText = $t['description'] ?? '';
+                    if (preg_match('/Sale Invoice #([A-Za-z0-9_-]+)/i', $descText, $m)) {
+                        $saleInvoiceNos[] = $m[1];
+                    }
+                }
+                $saleDetailsMap = [];
+                if (!empty($saleInvoiceNos)) {
+                    $salesLookup = \App\Models\Sale::whereIn('invoice_no', array_unique($saleInvoiceNos))
+                        ->with(['items.product'])
+                        ->get();
+                    foreach ($salesLookup as $s) {
+                        $prods = $s->items->map(function ($it) {
+                            $name = trim((string) ($it->product_name ?: ($it->product->item_name ?? '')));
+                            return $name;
+                        })->filter()->unique()->values()->all();
+
+                        $saleDetailsMap[$s->invoice_no] = [
+                            'products' => implode(', ', $prods),
+                            'subject' => trim((string) ($s->reference ?? '')),
+                        ];
+                    }
+                }
+
                 // transform for view
-                $ledgerData = collect($data['transactions'])->map(function($t) use ($data) {
+                $ledgerData = collect($data['transactions'])->map(function($t) use ($data, $saleDetailsMap) {
+                    $descText = $t['description'] ?? '';
+                    $products = '';
+                    $subject = '';
+                    if (preg_match('/Sale Invoice #([A-Za-z0-9_-]+)/i', $descText, $m)) {
+                        $invNo = $m[1];
+                        if (isset($saleDetailsMap[$invNo])) {
+                            $products = $saleDetailsMap[$invNo]['products'];
+                            $subject = $saleDetailsMap[$invNo]['subject'];
+                        }
+                    }
+
                     return (object) [
                         'created_at' => \Carbon\Carbon::parse($t['date']),
                         'customer' => $data['customer'],
-                        'description' => $t['description'],
+                        'description' => $descText,
+                        'products' => $products,
+                        'subject' => $subject,
                         'debit' => $t['debit'],
                         'credit' => $t['credit'],
                         'closing_balance' => $t['balance'],
