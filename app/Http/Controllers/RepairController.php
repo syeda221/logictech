@@ -82,8 +82,12 @@ class RepairController extends Controller
                            ->whereRaw('(COALESCE(advance_paid, 0) + COALESCE(final_paid, 0)) > 0');
                     });
                 });
+            } elseif ($request->payment_status === 'foc') {
+                $query->where('doc_type', 'foc');
             } elseif ($request->payment_status === 'bill_pending') {
                 $query->where(function ($q) {
+                    $q->whereNull('doc_type')->orWhere('doc_type', '!=', 'foc');
+                })->where(function ($q) {
                     $q->where(function ($sq) {
                         $sq->whereNull('total_charges')->orWhere('total_charges', '<=', 0);
                     })->where(function ($sq) {
@@ -1077,5 +1081,50 @@ class RepairController extends Controller
                 'message' => 'Failed to save: ' . $e->getMessage(),
             ], 500);
         }
+    }
+
+    /**
+     * Toggle FOC Repairing (Free of Cost / Repaired in Warranty) without ledger impact
+     */
+    public function toggleFoc($id)
+    {
+        $repair = RepairOrder::findOrFail($id);
+
+        if ($repair->doc_type === 'foc') {
+            $repair->doc_type = 'invoice';
+            $repair->save();
+
+            RepairOrderLog::create([
+                'repair_order_id' => $repair->id,
+                'user_id' => Auth::id(),
+                'action' => 'foc_removed',
+                'from_status' => $repair->status,
+                'to_status' => $repair->status,
+                'amount' => 0,
+                'notes' => 'FOC Repairing (Warranty) status removed.',
+            ]);
+
+            return redirect()->back()->with('success', "Ticket #{$repair->repair_no}: FOC Repairing status removed.");
+        }
+
+        $repair->doc_type = 'foc';
+        $repair->service_charges = 0;
+        $repair->parts_charges = 0;
+        $repair->total_charges = 0;
+        $repair->estimated_cost = 0;
+        $repair->due_amount = 0;
+        $repair->save();
+
+        RepairOrderLog::create([
+            'repair_order_id' => $repair->id,
+            'user_id' => Auth::id(),
+            'action' => 'foc_marked',
+            'from_status' => $repair->status,
+            'to_status' => $repair->status,
+            'amount' => 0,
+            'notes' => 'Marked as FOC Repairing (Free of Cost / Repaired in Warranty — No ledger impact).',
+        ]);
+
+        return redirect()->back()->with('success', "Ticket #{$repair->repair_no} marked as FOC Repairing (Free of Cost / Warranty).");
     }
 }

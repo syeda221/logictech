@@ -647,6 +647,7 @@
                                     <option value="due" {{ request('payment_status') == 'due' ? 'selected' : '' }}>⚠️ Payment Due</option>
                                     <option value="received" {{ request('payment_status') == 'received' ? 'selected' : '' }}>✅ Received / Cleared</option>
                                     <option value="bill_pending" {{ request('payment_status') == 'bill_pending' ? 'selected' : '' }}>⏳ Bill Pending</option>
+                                    <option value="foc" {{ request('payment_status') == 'foc' ? 'selected' : '' }}>🛡️ FOC / Warranty</option>
                                 </select>
                             </div>
 
@@ -801,8 +802,12 @@
                                             </td>
 
                                             {{-- Balance Amount --}}
-                                            <td class="text-end font-monospace" data-order="{{ $billAmt <= 0 ? -1 : $due }}">
-                                                @if($billAmt <= 0)
+                                            <td class="text-end font-monospace" data-order="{{ $repair->doc_type === 'foc' ? 0 : ($billAmt <= 0 ? -1 : $due) }}">
+                                                @if($repair->doc_type === 'foc')
+                                                    <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle px-2 py-1 fw-bold" style="font-size: 0.72rem; border-radius: 4px; display: inline-block;">
+                                                        <i class="fas fa-shield-alt me-1"></i>FOC / Warranty
+                                                    </span>
+                                                @elseif($billAmt <= 0)
                                                     <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2 py-0.5 fw-semibold" style="font-size: 0.72rem; border-radius: 4px; display: inline-block;">
                                                         <i class="fas fa-clock me-1 text-warning"></i>Bill Pending
                                                     </span>
@@ -882,6 +887,15 @@
                                                                      <a class="dropdown-item d-flex align-items-center gap-2 py-2" href="{{ route('repair.print.thermal', $repair->id) }}" target="_blank">
                                                                          <i class="fas fa-receipt text-secondary fa-fw"></i> Thermal Slip
                                                                      </a>
+                                                                 </li>
+                                                                 <li>
+                                                                     <form action="{{ route('repair.toggle_foc', $repair->id) }}" method="POST" class="m-0" onsubmit="return confirm('{{ $repair->doc_type === 'foc' ? 'Remove FOC Repairing status from this ticket?' : 'Mark this ticket as FOC Repairing (Free of Cost / Warranty)? Charges will be set to 0 with no ledger impact.' }}');">
+                                                                         @csrf
+                                                                         <button type="submit" class="dropdown-item d-flex align-items-center gap-2 py-2 {{ $repair->doc_type === 'foc' ? 'text-secondary' : 'text-info fw-semibold' }}">
+                                                                             <i class="fas fa-shield-alt fa-fw"></i>
+                                                                             {{ $repair->doc_type === 'foc' ? 'Remove FOC Status' : 'FOC Repairing' }}
+                                                                         </button>
+                                                                     </form>
                                                                  </li>
                                                                  @if($repair->status !== 'delivered' && $repair->status !== 'cancelled')
                                                                      <li><hr class="dropdown-divider my-1"></li>

@@ -667,6 +667,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/repair/{id}/print-a4', [\App\Http\Controllers\RepairController::class, 'printA4'])->name('repair.print.a4');
     Route::get('/repair/{id}/print-jobsheet', [\App\Http\Controllers\RepairController::class, 'printJobSheet'])->name('repair.print.jobsheet');
     Route::post('/repair/{id}/save-a4', [\App\Http\Controllers\RepairController::class, 'saveA4'])->name('repair.save.a4');
+    Route::post('/repair/{id}/toggle-foc', [\App\Http\Controllers\RepairController::class, 'toggleFoc'])->name('repair.toggle_foc');
 
 });
 // Temporary debug route to inspect authenticated user's roles & permissions (remove after use)
