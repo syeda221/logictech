@@ -590,7 +590,6 @@
                                 <tr>
                                     <th class="ps-2 text-center" style="width: 45px;">#</th>
                                     <th class="text-center" style="width: 90px;">DATE</th>
-                                    <th style="min-width: 150px;">CUSTOMER</th>
                                     <th style="min-width: 250px;">DESCRIPTION / PARTICULARS</th>
                                     <th class="text-end" style="width: 120px;">DEBIT (DR)</th>
                                     <th class="text-end" style="width: 120px;">CREDIT (CR)</th>
@@ -616,18 +615,6 @@
                                         {{-- Date --}}
                                         <td class="text-center font-monospace small text-muted">
                                             {{ $ledger->created_at->format('d/m/Y') }}
-                                        </td>
-
-                                        {{-- Customer with Avatar --}}
-                                        <td>
-                                            <div class="d-flex align-items-center gap-1.5" style="max-width: 150px;">
-                                                <div class="erp-avatar erp-avatar-registered">
-                                                    {{ $initial }}
-                                                </div>
-                                                <span class="fw-bold text-dark text-truncate" style="font-size: 0.78rem;" title="{{ $custName }}">
-                                                    {{ $custName }}
-                                                </span>
-                                            </div>
                                         </td>
 
                                         {{-- Description / Particulars --}}
@@ -684,7 +671,7 @@
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="7" class="text-center py-5 text-muted">
+                                        <td colspan="6" class="text-center py-5 text-muted">
                                             <i class="fas fa-receipt fa-3x mb-3 text-light"></i>
                                             <h6 class="fw-bold">No transactions found in this period</h6>
                                             <p class="small text-muted mb-0">Select another date range or choose a different customer to inspect their ledger statement.</p>
@@ -694,7 +681,7 @@
                             </tbody>
                             <tfoot>
                                 <tr>
-                                    <td colspan="4" class="text-end font-weight-bold pe-3">Period Total:</td>
+                                    <td colspan="3" class="text-end font-weight-bold pe-3">Period Total:</td>
                                     <td class="text-end font-weight-bold font-monospace" style="color: #059669; font-size: 0.85rem;">
                                         {{ number_format($totalDebit, 2) }}
                                     </td>
