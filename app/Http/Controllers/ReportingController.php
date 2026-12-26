@@ -1788,18 +1788,21 @@ class ReportingController extends Controller
                 $totalClosing += $ledgerData['closing_balance'] ?? $ledgerData['opening_balance'];
             }
 
-            // Batch map products for All Customers
+            // Batch map products & subjects for All Customers
             $maps = $this->getInvoiceProductsMap($allTransactions);
             foreach ($allTransactions as &$t) {
                 $desc = $t['description'] ?? '';
                 $ref = $t['invoice'] ?? '-';
                 $productName = '-';
+                $subjectLine = '';
                 if (($t['debit'] > 0 || stripos($desc, 'Sale Invoice') !== false) && isset($maps['sales'][$ref])) {
                     $productName = $maps['sales'][$ref];
+                    $subjectLine = $maps['subjects'][$ref] ?? '';
                 } elseif (stripos($desc, 'Sale Return') !== false && isset($maps['returns'][$ref])) {
                     $productName = $maps['returns'][$ref];
                 }
                 $t['products'] = $productName;
+                $t['subject'] = $subjectLine;
             }
 
             // Sort by date
@@ -1860,8 +1863,10 @@ class ReportingController extends Controller
             }
 
             $productName = '-';
+            $subjectLine = '';
             if (($row['debit'] > 0 || stripos($desc, 'Sale Invoice') !== false) && isset($maps['sales'][$ref])) {
                 $productName = $maps['sales'][$ref];
+                $subjectLine = $maps['subjects'][$ref] ?? '';
             } elseif (stripos($desc, 'Sale Return') !== false && isset($maps['returns'][$ref])) {
                 $productName = $maps['returns'][$ref];
             }
@@ -1877,6 +1882,7 @@ class ReportingController extends Controller
                 'date' => $formattedDate,
                 'invoice' => $ref,
                 'products' => $productName,
+                'subject' => $subjectLine,
                 'description' => $desc,
                 'debit' => $row['debit'] ?? 0,
                 'credit' => $row['credit'] ?? 0,
@@ -1910,6 +1916,7 @@ class ReportingController extends Controller
         }
 
         $salesMap = [];
+        $subjectsMap = [];
         if (!empty($invoiceNos)) {
             $sales = \App\Models\Sale::whereIn('invoice_no', array_unique($invoiceNos))
                 ->with(['items.product'])
@@ -1918,17 +1925,8 @@ class ReportingController extends Controller
                 $prods = $s->items->map(function ($it) {
                     return trim((string) ($it->product_name ?: ($it->product->item_name ?? '')));
                 })->filter()->unique()->values()->all();
-                $prodText = !empty($prods) ? implode(', ', $prods) : '';
-                $subjText = trim((string) ($s->reference ?? ''));
-                if ($prodText !== '' && $subjText !== '') {
-                    $salesMap[$s->invoice_no] = $prodText . ' | Subj: ' . $subjText;
-                } elseif ($prodText !== '') {
-                    $salesMap[$s->invoice_no] = $prodText;
-                } elseif ($subjText !== '') {
-                    $salesMap[$s->invoice_no] = 'Subj: ' . $subjText;
-                } else {
-                    $salesMap[$s->invoice_no] = '-';
-                }
+                $salesMap[$s->invoice_no] = !empty($prods) ? implode(', ', $prods) : '-';
+                $subjectsMap[$s->invoice_no] = trim((string) ($s->reference ?? ''));
             }
         }
 
@@ -1945,7 +1943,7 @@ class ReportingController extends Controller
             }
         }
 
-        return ['sales' => $salesMap, 'returns' => $returnsMap];
+        return ['sales' => $salesMap, 'subjects' => $subjectsMap, 'returns' => $returnsMap];
     }
 
     /**

@@ -495,14 +495,13 @@
                     <table class="table table-bordered table-hover align-middle mb-0 report-table">
                         <thead>
                             <tr>
-                                <th style="width: 9%;">Date</th>
-                                <th style="width: 11%;">Ref / Invoice</th>
-                                <th style="width: 14%;">Customer</th>
-                                <th style="width: 18%;">Products</th>
-                                <th>Description</th>
-                                <th style="width: 11%;">Debit (Dr)</th>
-                                <th style="width: 11%;">Credit (Cr)</th>
-                                <th style="width: 13%;">Balance</th>
+                                <th style="width: 10%;">Date</th>
+                                <th style="width: 12%;">Ref / Invoice</th>
+                                <th id="customerColHeader" style="width: 16%;">Customer</th>
+                                <th>Products / Description</th>
+                                <th style="width: 12%;">Debit (Dr)</th>
+                                <th style="width: 12%;">Credit (Cr)</th>
+                                <th style="width: 14%;">Balance</th>
                             </tr>
                         </thead>
                         <tbody id="ledgerBody"></tbody>
@@ -720,13 +719,15 @@
                     let formattedOpening = 'Rs ' + Math.abs(lastBalance).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) + (isCombined ? (' ' + openSign) : '');
                     $('#pillOpeningBalance, #mobPillOpeningBalance').text(formattedOpening);
 
+                    let showCustomerCol = (!res.customer || !res.customer.id || res.customer.id === 'all');
+                    $('#customerColHeader').toggle(showCustomerCol);
+
                     // Desktop Opening Row
                     let html = `
                         <tr class="bg-light fw-bold">
                             <td class="text-center">-</td>
                             <td class="text-center">-</td>
-                            <td class="text-center">-</td>
-                            <td class="text-center text-muted">-</td>
+                            ${showCustomerCol ? '<td class="text-center">-</td>' : ''}
                             <td class="text-start">Opening Balance (B/F)</td>
                             <td class="text-end">-</td>
                             <td class="text-end">-</td>
@@ -757,14 +758,32 @@
                         let custName = t.customer_name || t.party_name || res.customer.customer_name || '-';
                         let typeBadge = isCombined ? getEntryTypeBadge(t) : '';
 
+                        let prodText = (t.products && t.products !== '-') ? t.products : '';
+                        let subjText = (t.subject && String(t.subject).trim() !== '') ? String(t.subject).trim() : '';
+                        let isSaleInvoiceRow = /^Sale Invoice #/i.test((t.description || '').trim());
+                        let detailsHtml = '';
+
+                        if (isSaleInvoiceRow && (prodText || subjText)) {
+                            detailsHtml = `${typeBadge}`
+                                + (prodText ? `<div class="fw-semibold text-dark" style="font-size: 0.78rem; line-height: 1.35;">${prodText}</div>` : '')
+                                + (subjText ? `<div class="text-muted fst-italic" style="font-size: 0.72rem; line-height: 1.3;"><strong class="fst-normal text-secondary">Subj:</strong> ${subjText}</div>` : '');
+                        } else {
+                            detailsHtml = `${typeBadge}<div class="text-dark" style="font-size: 0.77rem;">${t.description || '-'}</div>`;
+                            if (prodText) {
+                                detailsHtml += `<div class="fw-semibold text-dark mt-0.5" style="font-size: 0.75rem;">${prodText}</div>`;
+                            }
+                            if (subjText) {
+                                detailsHtml += `<div class="text-muted fst-italic" style="font-size: 0.71rem;"><strong class="fst-normal text-secondary">Subj:</strong> ${subjText}</div>`;
+                            }
+                        }
+
                         // Desktop Row
                         html += `
                             <tr>
                                 <td class="text-center small text-nowrap">${t.date}</td>
                                 <td class="text-center"><span class="badge bg-light text-primary border font-monospace">${t.invoice ?? '-'}</span></td>
-                                <td class="fw-bold text-dark">${custName}</td>
-                                <td class="fw-semibold text-dark" style="font-size: 0.78rem; line-height: 1.35;">${t.products || '-'}</td>
-                                <td class="text-start text-muted" style="font-size: 0.76rem;">${typeBadge}${t.description}</td>
+                                ${showCustomerCol ? `<td class="fw-bold text-dark">${custName}</td>` : ''}
+                                <td class="text-start">${detailsHtml}</td>
                                 <td class="text-end text-danger fw-semibold">${debit > 0 ? 'Rs ' + debit.toLocaleString(undefined, {minimumFractionDigits: 2}) : '-'}</td>
                                 <td class="text-end text-success fw-semibold">${credit > 0 ? 'Rs ' + credit.toLocaleString(undefined, {minimumFractionDigits: 2}) : '-'}</td>
                                 <td class="text-end fw-bold ${balClass}">
@@ -814,7 +833,7 @@
 
                     html += `
                         <tr class="ledger-total-strip">
-                            <td colspan="5" class="text-end align-middle">
+                            <td colspan="${showCustomerCol ? 4 : 3}" class="text-end align-middle">
                                 <span class="fw-bold text-white text-uppercase" style="font-size: 0.82rem; letter-spacing: 0.8px;">
                                     TOTALS:
                                 </span>
